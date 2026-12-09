@@ -1,0 +1,29 @@
+# ==============================================================================
+# Stack Portainer pour BotLab — à coller dans :
+# Portainer -> Stacks -> Add stack -> Web editor
+# Puis renseigner les variables d'environnement dans la section "Environment variables"
+# ==============================================================================
+services:
+  botlab:
+    image: ghcr.io/elisavisio/botlab:latest
+    container_name: botlab
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # Optionnel : clé API Google AI Studio (vide = Mode Démo locale garanti)
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      # Optionnel : code PIN demandé aux élèves sur /
+      WORKSHOP_PIN: "${WORKSHOP_PIN:-}"
+      # Recommandé : code PIN réservé à l'animateur sur /presenter et /presenter/gallery
+      PRESENTER_PIN: "${PRESENTER_PIN:-}"
+      RATE_LIMIT_MAX: "${RATE_LIMIT_MAX:-30}"
+      API_CACHE_TTL_SECONDS: "${API_CACHE_TTL_SECONDS:-300}"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

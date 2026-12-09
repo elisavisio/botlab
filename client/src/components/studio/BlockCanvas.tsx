@@ -1,0 +1,616 @@
+import { useEffect, useState } from 'react';
+import {
+  API_PROVIDER_META,
+  type BotFlow,
+  type LeafBlock,
+} from '@shared/bot';
+import {
+  AlertTriangle,
+  ArrowDown,
+  Brain,
+  GitBranch,
+  Globe,
+  LayoutGrid,
+  MessageSquare,
+  Plus,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
+import { BlockInspector, type SelectedBlockRef } from './BlockInspector';
+
+interface BlockCanvasProps {
+  flow: BotFlow;
+  traversedBlockIds: string[];
+  selectedBranchId: string | null;
+  onChangeFlow: (next: BotFlow) => void;
+}
+
+function createDefaultLeaf(type: LeafBlock['type']): LeafBlock {
+  const id = `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+  switch (type) {
+    case 'api':
+      return {
+        id,
+        type: 'api',
+        provider: 'weather',
+        fallbackParam: 'Brest',
+      };
+    case 'llm':
+      return {
+        id,
+        type: 'llm',
+        persona: 'Coach sportif sympa',
+        thinkingLevel: 'minimal',
+      };
+    case 'text':
+      return {
+        id,
+        type: 'text',
+        mode: 'generated',
+        template: 'Bonjour {{prenom}} !',
+      };
+    case 'a2ui':
+      return {
+        id,
+        type: 'a2ui',
+        dataSource: 'auto',
+        components: {
+          card: true,
+          carousel: false,
+          gauge: true,
+          actionButtons: true,
+        },
+        customTitle: 'Bienvenue sur mon Bot !',
+        customSubtitle: 'Assistant interactif A2UI',
+        customDescription: 'Clique sur un bouton ou pose une question.',
+        customBadge: 'A2UI v1',
+        customGaugeLabel: 'Énergie du bot',
+        customGaugeValue: 92,
+        customButtons: [
+          { label: 'Météo à Brest', payload: 'Il pleut à Brest ?' },
+          { label: 'Stats de Pikachu', payload: 'Stats de Pikachu' },
+        ],
+      };
+  }
+}
+
+function describeLeaf(block: LeafBlock): {
+  title: string;
+  subtitle: string;
+  badge: string;
+  colorClass: string;
+  icon: typeof Globe;
+} {
+  switch (block.type) {
+    case 'api': {
+      const meta = API_PROVIDER_META[block.provider];
+      return {
+        title: `Appel API · ${meta.shortLabel}`,
+        subtitle: `${meta.serviceName} (défaut : ${block.fallbackParam || meta.defaultParam})`,
+        badge: 'API réelle',
+        colorClass: 'border-emerald-200 bg-emerald-50/40 text-emerald-900',
+        icon: Globe,
+      };
+    }
+    case 'llm':
+      return {
+        title: 'Cerveau LLM (gemini-3.5-flash-lite)',
+        subtitle: `Ton : « ${block.persona} »`,
+        badge: `thinking: ${block.thinkingLevel}`,
+        colorClass: 'border-sky-200 bg-sky-50/40 text-sky-900',
+        icon: Brain,
+      };
+    case 'text':
+      return {
+        title: 'Réponse Texte simple',
+        subtitle:
+          block.mode === 'static'
+            ? block.template.slice(0, 68) || 'Message statique'
+            : 'Synthèse texte issue de l’API / LLM',
+        badge: block.mode === 'static' ? 'Statique' : 'Texte',
+        colorClass: 'border-slate-300 bg-slate-50 text-slate-800',
+        icon: MessageSquare,
+      };
+    case 'a2ui': {
+      const activeComps = [
+        block.components.card && 'Carte',
+        block.components.carousel && 'Carrousel',
+        block.components.gauge && 'Jauge',
+        block.components.actionButtons && 'Boutons',
+      ].filter(Boolean);
+      return {
+        title: 'Interface A2UI (sécurisée Zod)',
+        subtitle:
+          activeComps.length > 0
+            ? activeComps.join(' + ')
+            : 'Aucun composant coché',
+        badge: block.dataSource === 'custom' ? 'Perso' : 'Auto API',
+        colorClass: 'border-rose-200 bg-rose-50/40 text-rose-950',
+        icon: LayoutGrid,
+      };
+    }
+  }
+}
+
+export function BlockCanvas({
+  flow,
+  traversedBlockIds,
+  selectedBranchId,
+  onChangeFlow,
+}: BlockCanvasProps) {
+  const [selected, setSelected] = useState<SelectedBlockRef | null>({ kind: 'input' });
+  const [activeBranchTab, setActiveBranchTab] = useState<string>('');
+
+  // Synchronise l'onglet de branche actif quand le routeur change ou qu'un message est exécuté
+  useEffect(() => {
+    if (!flow.decision) {
+      setActiveBranchTab('');
+      return;
+    }
+    if (selectedBranchId && (selectedBranchId === '__uncertain__' || flow.decision.branches.some((b) => b.id === selectedBranchId))) {
+      setActiveBranchTab(selectedBranchId);
+      return;
+    }
+    if (
+      !activeBranchTab ||
+      (activeBranchTab !== '__uncertain__' &&
+        !flow.decision.branches.some((b) => b.id === activeBranchTab))
+    ) {
+      setActiveBranchTab(flow.decision.branches[0]?.id ?? '');
+    }
+  }, [flow.decision, selectedBranchId, activeBranchTab]);
+
+  const addRootLeaf = (type: LeafBlock['type']) => {
+    const leaf = createDefaultLeaf(type);
+    onChangeFlow({ ...flow, rootBlocks: [...flow.rootBlocks, leaf] });
+    setSelected({ kind: 'rootLeaf', blockId: leaf.id });
+  };
+
+  const removeRootLeaf = (blockId: string) => {
+    onChangeFlow({
+      ...flow,
+      rootBlocks: flow.rootBlocks.filter((b) => b.id !== blockId),
+    });
+    if (selected?.kind === 'rootLeaf' && selected.blockId === blockId) {
+      setSelected({ kind: 'input' });
+    }
+  };
+
+  const addDecisionRouter = () => {
+    if (flow.decision) {
+      setSelected({ kind: 'decision' });
+      return;
+    }
+    const b1Id = `branch-${Date.now()}-1`;
+    const b2Id = `branch-${Date.now()}-2`;
+    onChangeFlow({
+      ...flow,
+      decision: {
+        id: `decision-${Date.now()}`,
+        type: 'decision',
+        confidenceThreshold: 0.75,
+        uncertainMessage:
+          'Je ne suis pas assez sûr de ta demande. Peux-tu préciser ce que tu cherches ?',
+        branches: [
+          {
+            id: b1Id,
+            name: 'Météo',
+            description: 'Questions sur le temps, la pluie, la température ou le vent dans une ville',
+            blocks: [],
+          },
+          {
+            id: b2Id,
+            name: 'Pokémon',
+            description: 'Questions sur un Pokémon, ses types ou ses stats de combat',
+            blocks: [],
+          },
+        ],
+      },
+    });
+    setActiveBranchTab(b1Id);
+    setSelected({ kind: 'decision' });
+  };
+
+  const removeDecisionRouter = () => {
+    onChangeFlow({ ...flow, decision: null });
+    if (selected?.kind === 'decision' || selected?.kind === 'branchLeaf') {
+      setSelected({ kind: 'input' });
+    }
+  };
+
+  const addBranchLeaf = (branchId: string, type: LeafBlock['type']) => {
+    if (!flow.decision) return;
+    const leaf = createDefaultLeaf(type);
+    onChangeFlow({
+      ...flow,
+      decision: {
+        ...flow.decision,
+        branches: flow.decision.branches.map((br) =>
+          br.id === branchId ? { ...br, blocks: [...br.blocks, leaf] } : br,
+        ),
+      },
+    });
+    setSelected({ kind: 'branchLeaf', branchId, blockId: leaf.id });
+  };
+
+  const removeBranchLeaf = (branchId: string, blockId: string) => {
+    if (!flow.decision) return;
+    onChangeFlow({
+      ...flow,
+      decision: {
+        ...flow.decision,
+        branches: flow.decision.branches.map((br) =>
+          br.id === branchId
+            ? { ...br, blocks: br.blocks.filter((b) => b.id !== blockId) }
+            : br,
+        ),
+      },
+    });
+    if (selected?.kind === 'branchLeaf' && selected.blockId === blockId) {
+      setSelected({ kind: 'decision' });
+    }
+  };
+
+  const isTraversed = (id: string) => traversedBlockIds.includes(id);
+
+  const renderLeafCard = (
+    block: LeafBlock,
+    isSelected: boolean,
+    onSelect: () => void,
+    onDelete: () => void,
+  ) => {
+    const info = describeLeaf(block);
+    const Icon = info.icon;
+    const hit = isTraversed(block.id);
+
+    return (
+      <div
+        key={block.id}
+        onClick={onSelect}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect();
+          }
+        }}
+        className={`group relative rounded-xl border p-3 transition-all cursor-pointer ${info.colorClass} ${
+          isSelected ? 'ring-2 ring-blue-600 border-blue-500 shadow-sm' : 'hover:shadow-xs'
+        } ${hit ? 'block-traversed ring-2 ring-emerald-500' : ''}`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-white/90 border border-black/5 flex items-center justify-center shrink-0">
+              <Icon className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-bold text-xs truncate">{info.title}</div>
+              <div className="text-[11px] opacity-80 truncate">{info.subtitle}</div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {hit && (
+              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-600 text-white">
+                Actif
+              </span>
+            )}
+            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-white/80 border border-black/10">
+              {info.badge}
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              title="Supprimer ce bloc"
+              className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-white cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderAddBar = (onAdd: (type: LeafBlock['type']) => void, allowRouter: boolean) => (
+    <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+      {allowRouter && !flow.decision && (
+        <button
+          id="btn-add-router"
+          type="button"
+          onClick={addDecisionRouter}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold cursor-pointer transition-colors"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>Routeur Décision</span>
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => onAdd('api')}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-800 text-xs font-bold cursor-pointer transition-colors"
+      >
+        <Plus className="w-3.5 h-3.5" />
+        <span>Appel API</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => onAdd('llm')}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-sky-200 bg-white hover:bg-sky-50 text-sky-800 text-xs font-bold cursor-pointer transition-colors"
+      >
+        <Plus className="w-3.5 h-3.5" />
+        <span>Cerveau LLM</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => onAdd('text')}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
+      >
+        <Plus className="w-3.5 h-3.5" />
+        <span>Texte</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => onAdd('a2ui')}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-800 text-xs font-bold cursor-pointer transition-colors"
+      >
+        <Plus className="w-3.5 h-3.5" />
+        <span>Interface A2UI</span>
+      </button>
+    </div>
+  );
+
+  const activeBranch = flow.decision?.branches.find((b) => b.id === activeBranchTab);
+
+  return (
+    <section className="flex-1 min-w-0 bg-slate-50 flex flex-col overflow-hidden">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        {/* Arbre visuel du Bot */}
+        <div className="max-w-2xl mx-auto space-y-2.5">
+          {/* 1. Bloc Entrée Utilisateur */}
+          <div
+            onClick={() => setSelected({ kind: 'input' })}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setSelected({ kind: 'input' });
+              }
+            }}
+            className={`rounded-xl border border-blue-200 bg-white p-3.5 cursor-pointer transition-all ${
+              selected?.kind === 'input'
+                ? 'ring-2 ring-blue-600 border-blue-500 shadow-xs'
+                : 'hover:border-blue-300'
+            } ${isTraversed(flow.input.id) ? 'block-traversed' : ''}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+                  <UserCheck className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="font-extrabold text-xs text-slate-900">
+                    1. Entrée Utilisateur · {flow.name}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Point de départ : chaque message du chat arrive ici
+                  </div>
+                </div>
+              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                Départ
+              </span>
+            </div>
+          </div>
+
+          {/* Blocs linéaires racine */}
+          {flow.rootBlocks.map((block) => (
+            <div key={block.id} className="space-y-2">
+              <div className="flex justify-center text-slate-300">
+                <ArrowDown className="w-4 h-4" />
+              </div>
+              {renderLeafCard(
+                block,
+                selected?.kind === 'rootLeaf' && selected.blockId === block.id,
+                () => setSelected({ kind: 'rootLeaf', blockId: block.id }),
+                () => removeRootLeaf(block.id),
+              )}
+            </div>
+          ))}
+
+          {/* Barre d'ajout si pas de routeur (ou pour ajouter avant) */}
+          {!flow.decision && (
+            <div className="space-y-2">
+              <div className="flex justify-center text-slate-300">
+                <ArrowDown className="w-4 h-4" />
+              </div>
+              <div className="rounded-xl border border-dashed border-slate-300 bg-white/80 p-3 space-y-2">
+                <div className="text-center text-[11px] font-bold text-slate-500">
+                  Ajouter un bloc au flux de ton bot
+                </div>
+                {renderAddBar(addRootLeaf, true)}
+              </div>
+            </div>
+          )}
+
+          {/* 2. Bloc Routeur Décision (gemini-decision-1) + ses branches */}
+          {flow.decision && (
+            <div className="space-y-2.5">
+              <div className="flex justify-center text-slate-300">
+                <ArrowDown className="w-4 h-4" />
+              </div>
+
+              <div
+                onClick={() => setSelected({ kind: 'decision' })}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelected({ kind: 'decision' });
+                  }
+                }}
+                className={`rounded-2xl border-2 border-amber-300 bg-amber-50/60 p-3.5 cursor-pointer transition-all ${
+                  selected?.kind === 'decision'
+                    ? 'ring-2 ring-amber-500 shadow-sm'
+                    : 'hover:border-amber-400'
+                } ${isTraversed(flow.decision.id) ? 'block-traversed' : ''}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+                      <GitBranch className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="font-extrabold text-xs text-amber-950">
+                        Routeur Décision (gemini-decision-1)
+                      </div>
+                      <div className="text-[11px] text-amber-900">
+                        {flow.decision.branches.length} branches · Seuil de confiance :{' '}
+                        <strong className="font-mono">
+                          {Math.round(flow.decision.confidenceThreshold * 100)} %
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-white text-amber-800 border border-amber-200">
+                      0 token sortie
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeDecisionRouter();
+                      }}
+                      title="Retirer le routeur"
+                      className="p-1 rounded-md text-amber-700/60 hover:text-rose-600 hover:bg-white cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Onglets visuels des branches + branche automatique "Pas sûr" */}
+                <div
+                  className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-amber-200/80"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {flow.decision.branches.map((br) => {
+                    const isTab = activeBranchTab === br.id;
+                    const wasPicked = selectedBranchId === br.id;
+                    return (
+                      <button
+                        key={br.id}
+                        type="button"
+                        onClick={() => setActiveBranchTab(br.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                          isTab
+                            ? 'bg-slate-900 text-white shadow-xs'
+                            : 'bg-white text-slate-700 border border-slate-200 hover:border-amber-400'
+                        }`}
+                      >
+                        <span>{br.name}</span>
+                        <span className="text-[10px] opacity-75">
+                          ({br.blocks.length})
+                        </span>
+                        {wasPicked && (
+                          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                        )}
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveBranchTab('__uncertain__')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                      activeBranchTab === '__uncertain__'
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'bg-amber-100/80 text-amber-900 border border-amber-300 hover:bg-amber-200/70'
+                    }`}
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>Pas sûr</span>
+                    {selectedBranchId === '__uncertain__' && (
+                      <span className="w-2 h-2 rounded-full bg-white" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Contenu de la branche sélectionnée */}
+              <div className="pl-4 sm:pl-6 border-l-2 border-amber-300 ml-5 space-y-2.5">
+                {activeBranchTab === '__uncertain__' ? (
+                  <div
+                    onClick={() => setSelected({ kind: 'decision' })}
+                    className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 space-y-1.5 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-900">
+                      <AlertTriangle className="w-4 h-4 text-amber-600" />
+                      <span>Branche automatique anti-hallucination</span>
+                    </div>
+                    <p className="text-xs text-amber-900/90">
+                      Déclenchée dès que la confiance est sous{' '}
+                      <strong>{Math.round(flow.decision.confidenceThreshold * 100)} %</strong> :
+                    </p>
+                    <div className="rounded-lg bg-white border border-amber-200 px-3 py-2 text-xs text-slate-700 italic">
+                      « {flow.decision.uncertainMessage} »
+                    </div>
+                  </div>
+                ) : activeBranch ? (
+                  <>
+                    <div className="text-[11px] font-semibold text-slate-500">
+                      Branche <strong className="text-slate-800">{activeBranch.name}</strong> — {activeBranch.description}
+                    </div>
+
+                    {activeBranch.blocks.map((block) =>
+                      renderLeafCard(
+                        block,
+                        selected?.kind === 'branchLeaf' &&
+                          selected.branchId === activeBranch.id &&
+                          selected.blockId === block.id,
+                        () =>
+                          setSelected({
+                            kind: 'branchLeaf',
+                            branchId: activeBranch.id,
+                            blockId: block.id,
+                          }),
+                        () => removeBranchLeaf(activeBranch.id, block.id),
+                      ),
+                    )}
+
+                    <div className="rounded-xl border border-dashed border-slate-300 bg-white/80 p-3 space-y-2">
+                      <div className="text-center text-[11px] font-bold text-slate-500">
+                        + Ajouter un bloc dans la branche « {activeBranch.name} »
+                      </div>
+                      {renderAddBar(
+                        (type) => addBranchLeaf(activeBranch.id, type),
+                        false,
+                      )}
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Inspecteur de bloc intégré proprement sous le graphe */}
+        <div className="max-w-2xl mx-auto pt-2">
+          <BlockInspector
+            flow={flow}
+            selected={selected}
+            onChangeFlow={onChangeFlow}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}

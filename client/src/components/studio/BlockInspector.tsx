@@ -1,0 +1,751 @@
+import {
+  API_PROVIDER_META,
+  type ApiProvider,
+  type BotFlow,
+  type DecisionBranch,
+  type LeafBlock,
+} from '@shared/bot';
+import {
+  Brain,
+  GitBranch,
+  Globe,
+  LayoutGrid,
+  MessageSquare,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
+
+export type SelectedBlockRef =
+  | { kind: 'input' }
+  | { kind: 'decision' }
+  | { kind: 'rootLeaf'; blockId: string }
+  | { kind: 'branchLeaf'; branchId: string; blockId: string };
+
+interface BlockInspectorProps {
+  flow: BotFlow;
+  selected: SelectedBlockRef | null;
+  onChangeFlow: (next: BotFlow) => void;
+}
+
+const LLM_PERSONA_PRESETS = [
+  'Coach sportif sympa',
+  'Critique ciné sarcastique',
+  'Neutre et concis',
+  'Professeur Pokémon enthousiaste',
+  'Présentateur météo dynamique',
+];
+
+function findSelectedLeaf(flow: BotFlow, selected: SelectedBlockRef): LeafBlock | null {
+  if (selected.kind === 'rootLeaf') {
+    return flow.rootBlocks.find((b) => b.id === selected.blockId) ?? null;
+  }
+  if (selected.kind === 'branchLeaf' && flow.decision) {
+    const branch = flow.decision.branches.find((br) => br.id === selected.branchId);
+    return branch?.blocks.find((b) => b.id === selected.blockId) ?? null;
+  }
+  return null;
+}
+
+export function BlockInspector({
+  flow,
+  selected,
+  onChangeFlow,
+}: BlockInspectorProps) {
+  if (!selected) {
+    return (
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-4 text-center text-xs text-slate-500">
+        Clique sur n’importe quel bloc du schéma ci-dessus pour le configurer ici.
+      </div>
+    );
+  }
+
+  const updateLeaf = (updater: (block: LeafBlock) => LeafBlock) => {
+    if (selected.kind === 'rootLeaf') {
+      onChangeFlow({
+        ...flow,
+        rootBlocks: flow.rootBlocks.map((b) =>
+          b.id === selected.blockId ? updater(b) : b,
+        ),
+      });
+    } else if (selected.kind === 'branchLeaf' && flow.decision) {
+      onChangeFlow({
+        ...flow,
+        decision: {
+          ...flow.decision,
+          branches: flow.decision.branches.map((br) =>
+            br.id === selected.branchId
+              ? {
+                  ...br,
+                  blocks: br.blocks.map((b) =>
+                    b.id === selected.blockId ? updater(b) : b,
+                  ),
+                }
+              : br,
+          ),
+        },
+      });
+    }
+  };
+
+  // 1. Inspecteur : Entrée Utilisateur
+  if (selected.kind === 'input') {
+    return (
+      <div className="rounded-2xl border border-blue-200 bg-white p-4 shadow-xs space-y-3">
+        <div className="flex items-center gap-2 text-blue-700 font-extrabold text-xs uppercase tracking-wider">
+          <UserCheck className="w-4 h-4" />
+          <span>Configuration · Entrée Utilisateur</span>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Nom de ton bot
+            </label>
+            <input
+              type="text"
+              value={flow.name}
+              onChange={(e) => onChangeFlow({ ...flow, name: e.target.value })}
+              maxLength={60}
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold focus:outline-none focus:border-blue-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Message d’invitation dans le chat
+            </label>
+            <input
+              type="text"
+              value={flow.input.welcomePrompt}
+              onChange={(e) =>
+                onChangeFlow({
+                  ...flow,
+                  input: { ...flow.input, welcomePrompt: e.target.value },
+                })
+              }
+              maxLength={160}
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-blue-500"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 2. Inspecteur : Routeur Décision (gemini-decision-1)
+  if (selected.kind === 'decision' && flow.decision) {
+    const decision = flow.decision;
+
+    const updateBranch = (branchId: string, patch: Partial<DecisionBranch>) => {
+      onChangeFlow({
+        ...flow,
+        decision: {
+          ...decision,
+          branches: decision.branches.map((br) =>
+            br.id === branchId ? { ...br, ...patch } : br,
+          ),
+        },
+      });
+    };
+
+    const addBranch = () => {
+      if (decision.branches.length >= 4) return;
+      const num = decision.branches.length + 1;
+      onChangeFlow({
+        ...flow,
+        decision: {
+          ...decision,
+          branches: [
+            ...decision.branches,
+            {
+              id: `branch-${Date.now()}`,
+              name: `Branche ${num}`,
+              description: 'Décris quelles demandes doivent aller dans cette branche',
+              blocks: [],
+            },
+          ],
+        },
+      });
+    };
+
+    const removeBranch = (branchId: string) => {
+      if (decision.branches.length <= 2) return;
+      onChangeFlow({
+        ...flow,
+        decision: {
+          ...decision,
+          branches: decision.branches.filter((br) => br.id !== branchId),
+        },
+      });
+    };
+
+    return (
+      <div className="rounded-2xl border border-amber-300 bg-white p-4 shadow-xs space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-amber-700 font-extrabold text-xs uppercase tracking-wider">
+            <GitBranch className="w-4 h-4" />
+            <span>Configuration · Routeur Décision (gemini-decision-1)</span>
+          </div>
+          <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+            0 token sortie
+          </span>
+        </div>
+
+        {/* Curseur Seuil de confiance */}
+        <div className="rounded-xl bg-amber-50/70 border border-amber-200 p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600" />
+              <span>Seuil de confiance minimum (anti-hallucination)</span>
+            </label>
+            <span className="font-mono text-sm font-extrabold text-amber-700">
+              {Math.round(decision.confidenceThreshold * 100)} %
+            </span>
+          </div>
+          <input
+            id="studio-confidence-slider"
+            type="range"
+            min={50}
+            max={95}
+            step={1}
+            value={Math.round(decision.confidenceThreshold * 100)}
+            onChange={(e) =>
+              onChangeFlow({
+                ...flow,
+                decision: {
+                  ...decision,
+                  confidenceThreshold: Number(e.target.value) / 100,
+                },
+              })
+            }
+            className="w-full accent-amber-600 cursor-pointer"
+          />
+          <p className="text-[11px] text-amber-900">
+            Si le score du modèle est sous ce seuil, le bot déclenche automatiquement la branche <strong>« Pas sûr »</strong> au lieu d’inventer.
+          </p>
+        </div>
+
+        {/* Liste des 2 à 4 branches */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-700">
+              Branches ({decision.branches.length}/4)
+            </span>
+            {decision.branches.length < 4 && (
+              <button
+                type="button"
+                onClick={addBranch}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Ajouter une branche</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid gap-2">
+            {decision.branches.map((br) => (
+              <div
+                key={br.id}
+                className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 flex flex-col sm:flex-row gap-2 items-start sm:items-center"
+              >
+                <input
+                  type="text"
+                  value={br.name}
+                  onChange={(e) => updateBranch(br.id, { name: e.target.value })}
+                  placeholder="Nom (ex. Météo)"
+                  maxLength={40}
+                  className="w-full sm:w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold focus:outline-none focus:border-amber-500"
+                />
+                <input
+                  type="text"
+                  value={br.description}
+                  onChange={(e) => updateBranch(br.id, { description: e.target.value })}
+                  placeholder="Description courte pour le modèle de décision…"
+                  maxLength={160}
+                  className="w-full flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:border-amber-500"
+                />
+                {decision.branches.length > 2 && (
+                  <button
+                    type="button"
+                    onClick={() => removeBranch(br.id)}
+                    title="Supprimer cette branche"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Message branche Pas sûr */}
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">
+            Message de la branche automatique « Pas sûr / Demander une précision »
+          </label>
+          <input
+            type="text"
+            value={decision.uncertainMessage}
+            onChange={(e) =>
+              onChangeFlow({
+                ...flow,
+                decision: { ...decision, uncertainMessage: e.target.value },
+              })
+            }
+            maxLength={240}
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const leaf = findSelectedLeaf(flow, selected);
+  if (!leaf) return null;
+
+  // 3. Inspecteur : Appel API
+  if (leaf.type === 'api') {
+    const providers: ApiProvider[] = ['weather', 'tv', 'pokemon', 'nutrition'];
+    return (
+      <div className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-xs space-y-3">
+        <div className="flex items-center gap-2 text-emerald-700 font-extrabold text-xs uppercase tracking-wider">
+          <Globe className="w-4 h-4" />
+          <span>Configuration · Appel API réelle (sans clé)</span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {providers.map((prov) => {
+            const meta = API_PROVIDER_META[prov];
+            const active = leaf.provider === prov;
+            return (
+              <button
+                key={prov}
+                type="button"
+                onClick={() =>
+                  updateLeaf((b) =>
+                    b.type === 'api'
+                      ? { ...b, provider: prov, fallbackParam: meta.defaultParam }
+                      : b,
+                  )
+                }
+                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  active
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-950 shadow-xs'
+                    : 'border-slate-200 bg-white hover:border-slate-300 text-slate-700'
+                }`}
+              >
+                <div className="font-bold text-xs">{meta.shortLabel}</div>
+                <div className="text-[10px] text-slate-500">{meta.serviceName}</div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-3 items-end">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Paramètre par défaut (si non précisé dans la question)
+            </label>
+            <input
+              type="text"
+              value={leaf.fallbackParam}
+              onChange={(e) =>
+                updateLeaf((b) =>
+                  b.type === 'api' ? { ...b, fallbackParam: e.target.value } : b,
+                )
+              }
+              placeholder={API_PROVIDER_META[leaf.provider].defaultParam}
+              maxLength={80}
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+          <div className="text-[11px] text-slate-500 bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+            <strong>Exemple à tester :</strong> {API_PROVIDER_META[leaf.provider].exampleQuery}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 4. Inspecteur : Cerveau LLM (gemini-3.5-flash-lite)
+  if (leaf.type === 'llm') {
+    return (
+      <div className="rounded-2xl border border-sky-200 bg-white p-4 shadow-xs space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sky-700 font-extrabold text-xs uppercase tracking-wider">
+            <Brain className="w-4 h-4" />
+            <span>Configuration · Cerveau LLM (gemini-3.5-flash-lite)</span>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">
+            Ton ou rôle du bot
+          </label>
+          <input
+            type="text"
+            value={leaf.persona}
+            onChange={(e) =>
+              updateLeaf((b) =>
+                b.type === 'llm' ? { ...b, persona: e.target.value } : b,
+              )
+            }
+            placeholder="Ex. Coach sportif sympa, Critique ciné sarcastique…"
+            maxLength={160}
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium focus:outline-none focus:border-sky-500"
+          />
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {LLM_PERSONA_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() =>
+                  updateLeaf((b) => (b.type === 'llm' ? { ...b, persona: preset } : b))
+                }
+                className="px-2 py-1 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-800 text-[11px] font-semibold cursor-pointer"
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+          <span className="text-xs font-bold text-slate-700">
+            Budget de réflexion (Thinking)
+          </span>
+          <div className="inline-flex rounded-lg bg-slate-200 p-0.5">
+            {(['minimal', 'low'] as const).map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() =>
+                  updateLeaf((b) =>
+                    b.type === 'llm' ? { ...b, thinkingLevel: lvl } : b,
+                  )
+                }
+                className={`px-3 py-1 rounded-md text-xs font-bold cursor-pointer ${
+                  leaf.thinkingLevel === lvl
+                    ? 'bg-white text-sky-700 shadow-xs'
+                    : 'text-slate-600'
+                }`}
+              >
+                {lvl === 'minimal' ? 'Minimal (plus sobre)' : 'Low (plus détaillé)'}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 5. Inspecteur : Réponse Texte simple
+  if (leaf.type === 'text') {
+    return (
+      <div className="rounded-2xl border border-slate-300 bg-white p-4 shadow-xs space-y-3">
+        <div className="flex items-center gap-2 text-slate-700 font-extrabold text-xs uppercase tracking-wider">
+          <MessageSquare className="w-4 h-4" />
+          <span>Configuration · Réponse Texte simple</span>
+        </div>
+
+        <div className="inline-flex rounded-lg bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() =>
+              updateLeaf((b) => (b.type === 'text' ? { ...b, mode: 'static' } : b))
+            }
+            className={`px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer ${
+              leaf.mode === 'static' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            Message statique
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              updateLeaf((b) => (b.type === 'text' ? { ...b, mode: 'generated' } : b))
+            }
+            className={`px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer ${
+              leaf.mode === 'generated' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            Résultat de l’API / LLM
+          </button>
+        </div>
+
+        {leaf.mode === 'static' ? (
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Texte envoyé (tu peux utiliser <code>{'{{prenom}}'}</code>)
+            </label>
+            <textarea
+              rows={2}
+              value={leaf.template}
+              onChange={(e) =>
+                updateLeaf((b) =>
+                  b.type === 'text' ? { ...b, template: e.target.value } : b,
+                )
+              }
+              maxLength={500}
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-500"
+            />
+          </div>
+        ) : (
+          <p className="text-xs text-slate-600 bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+            Ce bloc affichera automatiquement le texte généré par le Cerveau LLM ou le résumé brut de l’API précédente.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  // 6. Inspecteur : Interface A2UI (100 % visuel, zéro JSON à écrire)
+  if (leaf.type === 'a2ui') {
+    const toggleComp = (key: keyof typeof leaf.components) => {
+      updateLeaf((b) =>
+        b.type === 'a2ui'
+          ? { ...b, components: { ...b.components, [key]: !b.components[key] } }
+          : b,
+      );
+    };
+
+    const addCustomButton = () => {
+      if (leaf.customButtons.length >= 4) return;
+      updateLeaf((b) =>
+        b.type === 'a2ui'
+          ? {
+              ...b,
+              customButtons: [
+                ...b.customButtons,
+                { label: 'Nouveau bouton', payload: 'Bonjour !' },
+              ],
+            }
+          : b,
+      );
+    };
+
+    return (
+      <div className="rounded-2xl border border-rose-200 bg-white p-4 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-rose-700 font-extrabold text-xs uppercase tracking-wider">
+            <LayoutGrid className="w-4 h-4" />
+            <span>Configuration · Interface A2UI (100 % visuel)</span>
+          </div>
+
+          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() =>
+                updateLeaf((b) =>
+                  b.type === 'a2ui' ? { ...b, dataSource: 'auto' } : b,
+                )
+              }
+              className={`px-2.5 py-1 rounded-md font-bold cursor-pointer ${
+                leaf.dataSource === 'auto'
+                  ? 'bg-white text-rose-700 shadow-xs'
+                  : 'text-slate-600'
+              }`}
+            >
+              Relier aux données API / LLM
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                updateLeaf((b) =>
+                  b.type === 'a2ui' ? { ...b, dataSource: 'custom' } : b,
+                )
+              }
+              className={`px-2.5 py-1 rounded-md font-bold cursor-pointer ${
+                leaf.dataSource === 'custom'
+                  ? 'bg-white text-rose-700 shadow-xs'
+                  : 'text-slate-600'
+              }`}
+            >
+              Contenu personnalisé
+            </button>
+          </div>
+        </div>
+
+        {/* Catalogue visuel des 4 composants A2UI */}
+        <div>
+          <span className="block text-xs font-bold text-slate-700 mb-2">
+            Composants A2UI à assembler :
+          </span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {(
+              [
+                { key: 'card', label: 'Carte (Card)', desc: 'Image, titre, badges' },
+                { key: 'carousel', label: 'Carrousel', desc: 'Cartes défilables' },
+                { key: 'gauge', label: 'Jauge (Gauge)', desc: 'Score / Nutri-Score' },
+                { key: 'actionButtons', label: 'Boutons d’action', desc: 'Suggestions cliquables' },
+              ] as const
+            ).map((c) => {
+              const checked = leaf.components[c.key];
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={() => toggleComp(c.key)}
+                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    checked
+                      ? 'border-rose-500 bg-rose-50 text-rose-950 shadow-xs'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-bold text-xs">{c.label}</span>
+                    <span
+                      className={`w-4 h-4 rounded text-[10px] font-bold flex items-center justify-center ${
+                        checked ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-400'
+                      }`}
+                    >
+                      {checked ? '✓' : ''}
+                    </span>
+                  </div>
+                  <div className="text-[10px] opacity-80 mt-0.5">{c.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Champs simples si contenu personnalisé (ex: Mission 1) */}
+        {leaf.dataSource === 'custom' && (
+          <div className="space-y-3 pt-2 border-t border-slate-100">
+            {leaf.components.card && (
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Titre de la Carte
+                  </label>
+                  <input
+                    type="text"
+                    value={leaf.customTitle}
+                    onChange={(e) =>
+                      updateLeaf((b) =>
+                        b.type === 'a2ui' ? { ...b, customTitle: e.target.value } : b,
+                      )
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Sous-titre
+                  </label>
+                  <input
+                    type="text"
+                    value={leaf.customSubtitle}
+                    onChange={(e) =>
+                      updateLeaf((b) =>
+                        b.type === 'a2ui' ? { ...b, customSubtitle: e.target.value } : b,
+                      )
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Description courte
+                  </label>
+                  <input
+                    type="text"
+                    value={leaf.customDescription}
+                    onChange={(e) =>
+                      updateLeaf((b) =>
+                        b.type === 'a2ui'
+                          ? { ...b, customDescription: e.target.value }
+                          : b,
+                      )
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+
+            {leaf.components.actionButtons && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-slate-600">
+                    Boutons cliquables ({leaf.customButtons.length}/4)
+                  </span>
+                  {leaf.customButtons.length < 4 && (
+                    <button
+                      type="button"
+                      onClick={addCustomButton}
+                      className="text-[11px] font-bold text-rose-700 hover:underline cursor-pointer"
+                    >
+                      + Ajouter un bouton
+                    </button>
+                  )}
+                </div>
+                {leaf.customButtons.map((btn, idx) => (
+                  <div key={idx} className="flex gap-2 items-center">
+                    <input
+                      type="text"
+                      value={btn.label}
+                      onChange={(e) =>
+                        updateLeaf((b) =>
+                          b.type === 'a2ui'
+                            ? {
+                                ...b,
+                                customButtons: b.customButtons.map((x, i) =>
+                                  i === idx ? { ...x, label: e.target.value } : x,
+                                ),
+                              }
+                            : b,
+                        )
+                      }
+                      placeholder="Texte du bouton"
+                      className="w-1/2 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold"
+                    />
+                    <input
+                      type="text"
+                      value={btn.payload}
+                      onChange={(e) =>
+                        updateLeaf((b) =>
+                          b.type === 'a2ui'
+                            ? {
+                                ...b,
+                                customButtons: b.customButtons.map((x, i) =>
+                                  i === idx ? { ...x, payload: e.target.value } : x,
+                                ),
+                              }
+                            : b,
+                        )
+                      }
+                      placeholder="Message envoyé au clic"
+                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateLeaf((b) =>
+                          b.type === 'a2ui'
+                            ? {
+                                ...b,
+                                customButtons: b.customButtons.filter((_, i) => i !== idx),
+                              }
+                            : b,
+                        )
+                      }
+                      className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return null;
+}

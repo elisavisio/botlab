@@ -1,0 +1,21 @@
+{
+  "name": "botlab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BotLab — Atelier pédagogique interactif pour créer des agents IA modernes (Collège 3ème)",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n SERVER,CLIENT -c blue,green \"npm --workspace=server run dev\" \"npm --workspace=client run dev\"",
+    "build": "npm --workspace=client run build && npm --workspace=server run build",
+    "start": "npm --workspace=server run start",
+    "typecheck": "npm --workspace=server run typecheck && npm --workspace=client run typecheck"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2"
+  }
+}

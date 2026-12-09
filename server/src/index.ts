@@ -1,0 +1,97 @@
+import cors from 'cors';
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import helmet from 'helmet';
+import {
+  config,
+  hasGeminiKey,
+  isPinRequired,
+  isPresenterPinRequired,
+} from './config.js';
+import { pinAuthMiddleware } from './middleware/pinAuth.js';
+import { rateLimitMiddleware } from './middleware/rateLimit.js';
+import { apisRouter } from './routes/apis.js';
+import { configRouter } from './routes/config.js';
+import { demoRouter } from './routes/demo.js';
+import { executeRouter } from './routes/execute.js';
+import { submissionsRouter } from './routes/submissions.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+
+// Reverse proxy friendly (Caddy / Nginx) pour un rate-limit fiable sur l'IP réelle
+app.set('trust proxy', 1);
+
+// Sécurité HTTP de base (CSP adaptée pour charger les images HTTPS externes PokéAPI/TVMaze/OFF + Google Fonts)
+// upgradeInsecureRequests et hsts sont désactivés pour permettre un accès HTTP local/LAN en atelier (HTTPS géré par Caddy/Nginx).
+app.use(
+  helmet({
+    hsts: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'"],
+        upgradeInsecureRequests: null,
+      },
+    },
+  }),
+);
+
+app.use(cors());
+app.use(express.json({ limit: '512kb' }));
+
+// Middlewares API : rate-limiting + PIN atelier optionnel
+app.use('/api', rateLimitMiddleware);
+app.use('/api', pinAuthMiddleware);
+
+// Montage des routes API
+app.use('/api', configRouter);
+app.use('/api', demoRouter);
+app.use('/api', apisRouter);
+app.use('/api', executeRouter);
+app.use('/api', submissionsRouter);
+
+// En production (ou après build), sert le build statique React/Vite sur le même port
+const candidateDistDirs = [
+  path.resolve(__dirname, '../../client/dist'), // depuis server/src (tsx)
+  path.resolve(__dirname, '../../../../client/dist'), // depuis server/dist/server/src (node)
+];
+const clientDistDir = candidateDistDirs.find((dir) =>
+  fs.existsSync(path.join(dir, 'index.html')),
+);
+
+if (clientDistDir) {
+  app.use(express.static(clientDistDir));
+  app.get('/{*splat}', (req, res, next) => {
+    if (req.path.startsWith('/api/')) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(clientDistDir, 'index.html'));
+  });
+}
+
+app.listen(config.port, '0.0.0.0', () => {
+  console.log(`\n🚀 BotLab serveur démarré sur http://0.0.0.0:${config.port}`);
+  console.log(
+    `   • Mode IA       : ${hasGeminiKey() ? 'Gemini API live (gemini-decision-1 + gemini-3.5-flash-lite)' : 'Mode Démo locale (fallback sans clé API)'}`,
+  );
+  console.log(
+    `   • PIN Élèves    : ${isPinRequired() ? 'Activé (WORKSHOP_PIN)' : 'Désactivé (accès libre avec prénom)'}`,
+  );
+  console.log(
+    `   • PIN Animateur : ${isPresenterPinRequired() ? 'Activé (PRESENTER_PIN)' : 'Désactivé (/presenter ouvert)'}`,
+  );
+  console.log(`   • Rate limit    : ${config.rateLimitMax} req/min par IP/session`);
+  console.log(
+    `   • Frontend      : ${clientDistDir ? `Statique servi depuis ${clientDistDir}` : 'Mode dev (Vite séparé sur :5173)'}\n`,
+  );
+});
