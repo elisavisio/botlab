@@ -409,6 +409,17 @@ export function BlockCanvas({
 
   const activeBranch = flow.decision?.branches.find((b) => b.id === activeBranchTab);
 
+  const renderInlineInspector = () => (
+    <div className="pl-3 ml-2 border-l-2 border-blue-300">
+      <BlockInspector
+        flow={flow}
+        selected={selected}
+        capabilities={capabilities}
+        onChangeFlow={onChangeFlow}
+      />
+    </div>
+  );
+
   return (
     <section className="flex-1 min-w-0 bg-slate-50 flex flex-col overflow-hidden">
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
@@ -436,56 +447,65 @@ export function BlockCanvas({
           )}
 
           {/* 1. Bloc Entrée Utilisateur */}
-          <div
-            onClick={() => setSelected({ kind: 'input' })}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                setSelected({ kind: 'input' });
-              }
-            }}
-            className={`rounded-xl border border-blue-200 bg-white p-3.5 cursor-pointer transition-all ${
-              selected?.kind === 'input'
-                ? 'ring-2 ring-blue-600 border-blue-500 shadow-xs'
-                : 'hover:border-blue-300'
-            } ${isTraversed(flow.input.id) ? 'block-traversed' : ''}`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
-                  <UserCheck className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="font-extrabold text-xs text-slate-900">
-                    Entrée Utilisateur · {flow.name}
+          <div className="space-y-2">
+            <div
+              onClick={() => setSelected({ kind: 'input' })}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelected({ kind: 'input' });
+                }
+              }}
+              className={`rounded-xl border border-blue-200 bg-white p-3.5 cursor-pointer transition-all ${
+                selected?.kind === 'input'
+                  ? 'ring-2 ring-blue-600 border-blue-500 shadow-xs'
+                  : 'hover:border-blue-300'
+              } ${isTraversed(flow.input.id) ? 'block-traversed' : ''}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+                    <UserCheck className="w-4 h-4" />
                   </div>
-                  <div className="text-[11px] text-slate-500">
-                    Point de départ : chaque message envoyé dans le chat arrive ici
+                  <div>
+                    <div className="font-extrabold text-xs text-slate-900">
+                      Entrée Utilisateur · {flow.name}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Point de départ : chaque message envoyé dans le chat arrive ici
+                    </div>
                   </div>
                 </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                  Départ
+                </span>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                Départ
-              </span>
             </div>
+
+            {selected?.kind === 'input' && renderInlineInspector()}
           </div>
 
           {/* Blocs linéaires racine */}
-          {flow.rootBlocks.map((block) => (
-            <div key={block.id} className="space-y-2">
-              <div className="flex justify-center text-slate-300">
-                <ArrowDown className="w-4 h-4" />
+          {flow.rootBlocks.map((block) => {
+            const isSelected =
+              selected?.kind === 'rootLeaf' && selected.blockId === block.id;
+            return (
+              <div key={block.id} className="space-y-2">
+                <div className="flex justify-center text-slate-300">
+                  <ArrowDown className="w-4 h-4" />
+                </div>
+                {renderLeafCard(
+                  block,
+                  isSelected,
+                  () => setSelected({ kind: 'rootLeaf', blockId: block.id }),
+                  () => removeRootLeaf(block.id),
+                )}
+                {isSelected && renderInlineInspector()}
               </div>
-              {renderLeafCard(
-                block,
-                selected?.kind === 'rootLeaf' && selected.blockId === block.id,
-                () => setSelected({ kind: 'rootLeaf', blockId: block.id }),
-                () => removeRootLeaf(block.id),
-              )}
-            </div>
-          ))}
+            );
+          })}
 
           {/* Barre d'ajout si pas de routeur */}
           {!flow.decision && (
@@ -609,6 +629,8 @@ export function BlockCanvas({
                 </div>
               </div>
 
+              {selected?.kind === 'decision' && renderInlineInspector()}
+
               {/* Contenu de la branche sélectionnée */}
               <div className="pl-4 sm:pl-6 border-l-2 border-amber-300 ml-5 space-y-2.5">
                 {activeBranchTab === '__uncertain__' ? (
@@ -634,21 +656,28 @@ export function BlockCanvas({
                       Branche <strong className="text-slate-800">{activeBranch.name}</strong> — {activeBranch.description}
                     </div>
 
-                    {activeBranch.blocks.map((block) =>
-                      renderLeafCard(
-                        block,
+                    {activeBranch.blocks.map((block) => {
+                      const isSelected =
                         selected?.kind === 'branchLeaf' &&
-                          selected.branchId === activeBranch.id &&
-                          selected.blockId === block.id,
-                        () =>
-                          setSelected({
-                            kind: 'branchLeaf',
-                            branchId: activeBranch.id,
-                            blockId: block.id,
-                          }),
-                        () => removeBranchLeaf(activeBranch.id, block.id),
-                      ),
-                    )}
+                        selected.branchId === activeBranch.id &&
+                        selected.blockId === block.id;
+                      return (
+                        <div key={block.id} className="space-y-2">
+                          {renderLeafCard(
+                            block,
+                            isSelected,
+                            () =>
+                              setSelected({
+                                kind: 'branchLeaf',
+                                branchId: activeBranch.id,
+                                blockId: block.id,
+                              }),
+                            () => removeBranchLeaf(activeBranch.id, block.id),
+                          )}
+                          {isSelected && renderInlineInspector()}
+                        </div>
+                      );
+                    })}
 
                     <div className="rounded-xl border border-dashed border-slate-300 bg-white/80 p-3 space-y-2">
                       <div className="text-center text-[11px] font-bold text-slate-500">
@@ -664,16 +693,6 @@ export function BlockCanvas({
               </div>
             </div>
           )}
-        </div>
-
-        {/* Inspecteur de bloc affiché sous le flux */}
-        <div className="max-w-2xl mx-auto pt-1">
-          <BlockInspector
-            flow={flow}
-            selected={selected}
-            capabilities={capabilities}
-            onChangeFlow={onChangeFlow}
-          />
         </div>
       </div>
     </section>
