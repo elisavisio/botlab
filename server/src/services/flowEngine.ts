@@ -498,9 +498,11 @@ export async function executeBotFlow(params: {
   flow: BotFlow;
   message: string;
   studentName: string;
+  conversationTurn?: number;
 }): Promise<BotExecutionResult> {
   const started = Date.now();
   const { flow, message, studentName } = params;
+  const conversationTurn = Math.max(1, params.conversationTurn ?? 1);
 
   const traversedBlockIds: string[] = [flow.input.id];
   const steps: TraceStep[] = [
@@ -510,7 +512,7 @@ export async function executeBotFlow(params: {
       label: 'Entrée Utilisateur',
       status: 'ok',
       latencyMs: 1,
-      detail: `Message reçu : « ${message.slice(0, 80)} »`,
+      detail: `Tour ${conversationTurn} · Message reçu : « ${message.slice(0, 80)} »`,
     },
   ];
 
@@ -523,6 +525,7 @@ export async function executeBotFlow(params: {
     replyText: string | undefined;
     replySuggestions: string[] | undefined;
     replyMessages: Array<{ text: string; suggestions?: string[] }>;
+    handledWelcomeTurn: boolean;
     a2ui: A2UIPayload | null;
     a2uiValidated: boolean;
     selectedBranchId: string | null;
@@ -539,6 +542,7 @@ export async function executeBotFlow(params: {
     replyText: undefined,
     replySuggestions: undefined,
     replyMessages: [],
+    handledWelcomeTurn: false,
     a2ui: null,
     a2uiValidated: false,
     selectedBranchId: null,
@@ -548,8 +552,31 @@ export async function executeBotFlow(params: {
     usedDemoFallback: false,
   };
 
-  const runLeafBlocks = async (blocks: LeafBlock[]) => {
+  const runLeafBlocks = async (
+    blocks: LeafBlock[],
+    scope: 'root' | 'branch',
+  ) => {
     for (const block of blocks) {
+      if (block.type === 'text') {
+        const effectiveTrigger = block.trigger ?? 'auto';
+        const isFirstTurnOnly =
+          scope === 'root' &&
+          (effectiveTrigger === 'first_turn' ||
+            (effectiveTrigger === 'auto' && flow.decision !== null));
+
+        if (isFirstTurnOnly && conversationTurn > 1) {
+          steps.push({
+            blockId: block.id,
+            blockType: 'text',
+            label: 'Réponse Texte (Accueil)',
+            status: 'skipped',
+            latencyMs: 0,
+            detail: 'Déjà envoyé au tour 1 — conversation en cours',
+          });
+          continue;
+        }
+      }
+
       traversedBlockIds.push(block.id);
 
       if (block.type === 'api') {
@@ -628,6 +655,15 @@ export async function executeBotFlow(params: {
           .slice(0, 4);
 
         if (resolvedText.length > 0 || cleanSuggestions.length > 0) {
+          const effectiveTrigger = block.trigger ?? 'auto';
+          const isFirstTurnOnly =
+            scope === 'root' &&
+            (effectiveTrigger === 'first_turn' ||
+              (effectiveTrigger === 'auto' && flow.decision !== null));
+          if (isFirstTurnOnly && conversationTurn === 1) {
+            ctx.handledWelcomeTurn = true;
+          }
+
           ctx.replyMessages.push({
             text: resolvedText,
             suggestions: cleanSuggestions.length > 0 ? cleanSuggestions : undefined,
@@ -648,7 +684,10 @@ export async function executeBotFlow(params: {
         steps.push({
           blockId: block.id,
           blockType: 'text',
-          label: 'Réponse Texte',
+          label:
+            scope === 'root' && flow.decision !== null && block.trigger !== 'always'
+              ? 'Réponse Texte (Accueil · Tour 1)'
+              : 'Réponse Texte',
           status: 'ok',
           latencyMs: Math.max(1, Date.now() - t0),
           detail:
@@ -684,11 +723,21 @@ export async function executeBotFlow(params: {
 
   // 1. Exécute les blocs racine (avant un éventuel routeur)
   if (flow.rootBlocks.length > 0) {
-    await runLeafBlocks(flow.rootBlocks);
+    await runLeafBlocks(flow.rootBlocks, 'root');
   }
 
   // 2. Exécute le Routeur Décision (gemini-decision-1) s'il est présent
-  if (flow.decision) {
+  //    Si le Tour 1 vient d'exécuter un bloc d'accueil dédié, la conversation passe à l'état « En discussion » pour les messages suivants.
+  if (flow.decision && ctx.handledWelcomeTurn && conversationTurn === 1) {
+    steps.push({
+      blockId: flow.decision.id,
+      blockType: 'decision',
+      label: 'Routeur Décision (en attente)',
+      status: 'skipped',
+      latencyMs: 0,
+      detail: 'Tour 1 consacré à l’accueil — le routeur traitera les messages suivants',
+    });
+  } else if (flow.decision) {
     const decisionBlock = flow.decision;
     traversedBlockIds.push(decisionBlock.id);
 
@@ -770,7 +819,7 @@ export async function executeBotFlow(params: {
       });
 
       if (targetBranch) {
-        await runLeafBlocks(targetBranch.blocks);
+        await runLeafBlocks(targetBranch.blocks, 'branch');
       }
     }
   }
@@ -801,6 +850,8 @@ export async function executeBotFlow(params: {
     replySuggestions: ctx.replySuggestions,
     replyMessages:
       ctx.replyMessages.length > 0 ? ctx.replyMessages : undefined,
+    conversationStage:
+      ctx.handledWelcomeTurn || conversationTurn > 1 ? 'active' : 'welcome',
     a2ui: ctx.a2ui,
     a2uiValidated: ctx.a2uiValidated,
     traversedBlockIds,

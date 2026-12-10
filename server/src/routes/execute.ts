@@ -9,6 +9,7 @@ const ExecuteBodySchema = z.object({
   flow: BotFlowSchema,
   message: z.string().trim().min(1).max(300),
   studentName: z.string().trim().max(40).default('Élève'),
+  conversationTurn: z.number().int().min(1).max(200).default(1),
 });
 
 /**

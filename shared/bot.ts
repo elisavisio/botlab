@@ -88,6 +88,8 @@ export const TextBlockSchema = z.object({
   mode: z.enum(['static', 'generated']).default('static'),
   template: z.string().max(500).default(''),
   suggestions: z.array(z.string().trim().min(1).max(80)).max(4).default([]),
+  /** Quand exécuter ce bloc s'il est placé avant un Routeur : auto (défaut) = 1er message uniquement si routeur présent */
+  trigger: z.enum(['auto', 'first_turn', 'always']).optional(),
 });
 
 export const A2UIButtonDraftSchema = z.object({
@@ -237,7 +239,7 @@ export const TraceStepSchema = z.object({
   blockId: z.string(),
   blockType: BlockTypeSchema,
   label: z.string(),
-  status: z.enum(['ok', 'uncertain', 'fallback']),
+  status: z.enum(['ok', 'uncertain', 'fallback', 'skipped']),
   latencyMs: z.number(),
   detail: z.string().optional(),
 });
@@ -268,6 +270,7 @@ export const BotExecutionResultSchema = z.object({
       }),
     )
     .optional(),
+  conversationStage: z.enum(['welcome', 'active']).optional(),
   a2ui: A2UIPayloadSchema.nullable(),
   a2uiValidated: z.boolean(),
   traversedBlockIds: z.array(z.string()),

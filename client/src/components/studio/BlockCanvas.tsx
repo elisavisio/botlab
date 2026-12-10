@@ -25,6 +25,7 @@ interface BlockCanvasProps {
   flow: BotFlow;
   traversedBlockIds: string[];
   selectedBranchId: string | null;
+  completedTurns?: number;
   capabilities: MissionCapabilities;
   stageBanner?: string;
   onResetStage?: () => void;
@@ -58,6 +59,7 @@ function createDefaultLeaf(
         mode: capabilities.allowedBlockTypes.includes('api') ? 'generated' : 'static',
         template: '',
         suggestions: [],
+        trigger: 'auto',
       };
     case 'a2ui': {
       const isSimpleStage = !capabilities.allowA2UIDataSourceSwitch;
@@ -86,10 +88,14 @@ function createDefaultLeaf(
   }
 }
 
-function describeLeaf(block: LeafBlock): {
+function describeLeaf(
+  block: LeafBlock,
+  options?: { isRootWelcome?: boolean; welcomeDone?: boolean },
+): {
   title: string;
   subtitle: string;
   badge: string;
+  statusPill?: { label: string; className: string };
   colorClass: string;
   icon: typeof Globe;
 } {
@@ -119,13 +125,27 @@ function describeLeaf(block: LeafBlock): {
           ? block.template.trim().slice(0, 62) || 'Texte vide — clique pour écrire ta réponse'
           : 'Résultat texte issu de l’API / LLM';
       return {
-        title: 'Réponse Texte',
+        title: options?.isRootWelcome ? 'Réponse Texte · Accueil' : 'Réponse Texte',
         subtitle:
           sugCount > 0
             ? `${baseText} · ${sugCount} suggestion${sugCount > 1 ? 's' : ''}`
             : baseText,
         badge: sugCount > 0 ? `${sugCount} sugg.` : block.mode === 'static' ? 'Statique' : 'Texte',
-        colorClass: 'border-slate-300 bg-slate-50 text-slate-800',
+        statusPill: options?.isRootWelcome
+          ? options.welcomeDone
+            ? {
+                label: 'Accueil fait',
+                className: 'bg-slate-200 text-slate-600',
+              }
+            : {
+                label: 'Tour 1',
+                className: 'bg-blue-100 text-blue-800',
+              }
+          : undefined,
+        colorClass:
+          options?.isRootWelcome && options.welcomeDone
+            ? 'border-slate-200 bg-slate-50/60 text-slate-600'
+            : 'border-slate-300 bg-slate-50 text-slate-800',
         icon: MessageSquare,
       };
     }
@@ -154,6 +174,7 @@ export function BlockCanvas({
   flow,
   traversedBlockIds,
   selectedBranchId,
+  completedTurns = 0,
   capabilities,
   stageBanner,
   onResetStage,
@@ -162,28 +183,32 @@ export function BlockCanvas({
   const [selected, setSelected] = useState<SelectedBlockRef | null>({ kind: 'input' });
   const [activeBranchTab, setActiveBranchTab] = useState<string>('');
 
-  // Synchronise l'onglet de branche actif quand le routeur change ou qu'un message est exécuté
+  // Garantit que l'onglet actif reste valide quand le routeur est ajouté/modifié (sans écraser le clic utilisateur)
   useEffect(() => {
     if (!flow.decision) {
       setActiveBranchTab('');
       return;
     }
+    const validIds = flow.decision.branches.map((b) => b.id);
+    setActiveBranchTab((current) => {
+      if (current === '__uncertain__' || validIds.includes(current)) {
+        return current;
+      }
+      return validIds[0] ?? '';
+    });
+  }, [flow.decision]);
+
+  // Bascule automatiquement vers la branche empruntée uniquement lorsqu'une nouvelle exécution change selectedBranchId
+  useEffect(() => {
+    if (!selectedBranchId || !flow.decision) return;
     if (
-      selectedBranchId &&
-      (selectedBranchId === '__uncertain__' ||
-        flow.decision.branches.some((b) => b.id === selectedBranchId))
+      selectedBranchId === '__uncertain__' ||
+      flow.decision.branches.some((b) => b.id === selectedBranchId)
     ) {
       setActiveBranchTab(selectedBranchId);
-      return;
     }
-    if (
-      !activeBranchTab ||
-      (activeBranchTab !== '__uncertain__' &&
-        !flow.decision.branches.some((b) => b.id === activeBranchTab))
-    ) {
-      setActiveBranchTab(flow.decision.branches[0]?.id ?? '');
-    }
-  }, [flow.decision, selectedBranchId, activeBranchTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedBranchId]);
 
   const addRootLeaf = (type: LeafBlock['type']) => {
     const leaf = createDefaultLeaf(type, capabilities);
@@ -283,8 +308,9 @@ export function BlockCanvas({
     isSelected: boolean,
     onSelect: () => void,
     onDelete: () => void,
+    options?: { isRootWelcome?: boolean; welcomeDone?: boolean },
   ) => {
-    const info = describeLeaf(block);
+    const info = describeLeaf(block, options);
     const Icon = info.icon;
     const hit = isTraversed(block.id);
 
@@ -316,6 +342,13 @@ export function BlockCanvas({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {info.statusPill && (
+              <span
+                className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded ${info.statusPill.className}`}
+              >
+                {info.statusPill.label}
+              </span>
+            )}
             {hit && (
               <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-600 text-white">
                 Actif
@@ -516,6 +549,10 @@ export function BlockCanvas({
           {flow.rootBlocks.map((block) => {
             const isSelected =
               selected?.kind === 'rootLeaf' && selected.blockId === block.id;
+            const isRootWelcome =
+              block.type === 'text' &&
+              flow.decision !== null &&
+              (block.trigger ?? 'auto') !== 'always';
             return (
               <div key={block.id} className="space-y-2">
                 <div className="flex justify-center text-slate-300">
@@ -526,6 +563,7 @@ export function BlockCanvas({
                   isSelected,
                   () => toggleSelect({ kind: 'rootLeaf', blockId: block.id }),
                   () => removeRootLeaf(block.id),
+                  { isRootWelcome, welcomeDone: completedTurns >= 1 },
                 )}
                 {isSelected && renderInlineInspector()}
               </div>

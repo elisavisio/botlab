@@ -22,6 +22,7 @@ interface ChatSimulatorProps {
   flow: BotFlow;
   studentName: string;
   messages: ChatMessage[];
+  completedTurns?: number;
   loading: boolean;
   showUnderTheHood: boolean;
   onSendMessage: (message: string, fromA2UIButton?: boolean) => void;
@@ -31,8 +32,8 @@ interface ChatSimulatorProps {
 
 export function ChatSimulator({
   flow,
-  studentName,
   messages,
+  completedTurns = 0,
   loading,
   showUnderTheHood,
   onSendMessage,
@@ -41,6 +42,13 @@ export function ChatSimulator({
 }: ChatSimulatorProps) {
   const [draft, setDraft] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const hasWelcomeBeforeRouter =
+    flow.decision !== null &&
+    flow.rootBlocks.some(
+      (b) => b.type === 'text' && (b.trigger ?? 'auto') !== 'always',
+    );
+  const isWelcomeStage = hasWelcomeBeforeRouter && completedTurns === 0;
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -74,12 +82,39 @@ export function ChatSimulator({
         <button
           type="button"
           onClick={onResetChat}
-          title="Effacer la conversation"
+          title="Effacer la conversation (repart à l’accueil)"
           className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
         >
           <RotateCcw className="w-4 h-4" />
         </button>
       </div>
+
+      {/* Statut de conversation (visible quand un bloc Accueil précède le Routeur) */}
+      {hasWelcomeBeforeRouter && (
+        <div
+          className={`px-3.5 py-2 border-b text-[11px] flex items-center justify-between gap-2 ${
+            isWelcomeStage
+              ? 'bg-blue-50/80 border-blue-200 text-blue-900'
+              : 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                isWelcomeStage ? 'bg-blue-500' : 'bg-emerald-500'
+              }`}
+            />
+            <span className="font-bold truncate">
+              {isWelcomeStage
+                ? 'État : 1/2 · Accueil'
+                : 'État : 2/2 · En discussion'}
+            </span>
+          </div>
+          <span className="text-[10px] opacity-80 shrink-0">
+            {isWelcomeStage ? '1er msg → Accueil' : 'Messages → Routeur'}
+          </span>
+        </div>
+      )}
 
       {/* Fil de messages */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/70">

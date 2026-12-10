@@ -134,6 +134,7 @@ export function executeBot(params: {
   flow: BotFlow;
   message: string;
   studentName: string;
+  conversationTurn?: number;
 }): Promise<BotExecutionResult> {
   return apiFetch<BotExecutionResult>('/api/bot/execute', {
     method: 'POST',

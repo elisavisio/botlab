@@ -146,14 +146,18 @@ export function UnderTheHoodDrawer({
                             ? 'bg-amber-100 text-amber-800'
                             : step.status === 'fallback'
                               ? 'bg-sky-100 text-sky-800'
-                              : 'bg-emerald-100 text-emerald-800'
+                              : step.status === 'skipped'
+                                ? 'bg-slate-200 text-slate-600'
+                                : 'bg-emerald-100 text-emerald-800'
                         }`}
                       >
                         {step.status === 'uncertain'
                           ? 'Pas sûr'
                           : step.status === 'fallback'
                             ? 'Démo locale'
-                            : 'OK'}
+                            : step.status === 'skipped'
+                              ? 'Ignoré'
+                              : 'OK'}
                       </span>
                       <span className="font-mono text-xs font-bold text-slate-700">
                         {step.latencyMs} ms

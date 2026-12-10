@@ -119,6 +119,7 @@ export function StudioMode({
   };
 
   const handleSendMessage = async (text: string, fromA2UIButton = false) => {
+    const nextTurn = messages.filter((m) => m.role === 'user').length + 1;
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
       role: 'user',
@@ -132,6 +133,7 @@ export function StudioMode({
         flow,
         message: text,
         studentName: inspectedSubmission?.author || studentName || 'Élève',
+        conversationTurn: nextTurn,
       });
       setLastExecution(result);
 
@@ -462,6 +464,7 @@ export function StudioMode({
           flow={flow}
           traversedBlockIds={lastExecution?.traversedBlockIds ?? []}
           selectedBranchId={lastExecution?.selectedBranchId ?? null}
+          completedTurns={messages.filter((m) => m.role === 'user').length}
           capabilities={capabilities}
           stageBanner={
             isPresenterDemo
@@ -480,6 +483,7 @@ export function StudioMode({
           flow={flow}
           studentName={inspectedSubmission?.author || studentName}
           messages={messages}
+          completedTurns={messages.filter((m) => m.role === 'user').length}
           loading={loadingChat}
           showUnderTheHood={capabilities.showUnderTheHood}
           onSendMessage={(msg, fromBtn) => void handleSendMessage(msg, fromBtn)}

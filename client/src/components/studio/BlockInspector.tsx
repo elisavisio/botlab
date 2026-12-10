@@ -427,8 +427,109 @@ export function BlockInspector({
       capabilities.allowedBlockTypes.includes('api') ||
       capabilities.allowedBlockTypes.includes('llm');
 
+    const parentBranch =
+      selected.kind === 'branchLeaf' && flow.decision
+        ? flow.decision.branches.find((br) => br.id === selected.branchId) ?? null
+        : null;
+
+    const sampleForBranch = (branch: DecisionBranch): string => {
+      const text = `${branch.name} ${branch.description}`.toLowerCase();
+      if (/m[eé]t[eé]o|temps|pluie|vent|temp[eé]rature/.test(text)) {
+        return 'Il pleut à Brest ?';
+      }
+      if (/pok[eé]mon|pikachu|dracaufeu/.test(text)) {
+        return 'Stats de Pikachu';
+      }
+      if (/s[eé]rie|cin[eé]ma|film|[eé]pisode/.test(text)) {
+        return 'Parle-moi de Stranger Things';
+      }
+      if (/nutri|aliment|calorie|sucre|produit/.test(text)) {
+        return 'Nutri-Score du Nutella';
+      }
+      return `Parle-moi de ${branch.name}`;
+    };
+
+    const contextualPresets = (() => {
+      if (parentBranch) {
+        const hay = `${parentBranch.name} ${parentBranch.description}`.toLowerCase();
+        const otherBranchSamples = (flow.decision?.branches ?? [])
+          .filter((b) => b.id !== parentBranch.id)
+          .map(sampleForBranch);
+
+        if (/m[eé]t[eé]o|temps|pluie|vent|temp[eé]rature/.test(hay)) {
+          return {
+            insertLabel: `Insérer un modèle « ${parentBranch.name} »`,
+            insertTemplate: `Bien reçu {{name}} ! Ta demande concerne la météo : tu pourras y connecter l’API Open-Meteo à l’étape suivante.`,
+            placeholder: `Ex. Voici la branche ${parentBranch.name} ! Quelle ville veux-tu vérifier ?`,
+            suggestions: Array.from(
+              new Set(['Il pleut à Brest ?', 'Quel temps à Lyon ?', ...otherBranchSamples, 'Ça va ?']),
+            ).slice(0, 3),
+          };
+        }
+        if (/pok[eé]mon|pikachu|dracaufeu/.test(hay)) {
+          return {
+            insertLabel: `Insérer un modèle « ${parentBranch.name} »`,
+            insertTemplate: `Bien reçu {{name}} ! Ta demande a été dirigée vers la branche Pokémon.`,
+            placeholder: `Ex. Voici la branche ${parentBranch.name} ! Quel Pokémon t’intéresse ?`,
+            suggestions: Array.from(
+              new Set(['Stats de Pikachu', 'Parle-moi de Dracaufeu', ...otherBranchSamples, 'Ça va ?']),
+            ).slice(0, 3),
+          };
+        }
+        if (/s[eé]rie|cin[eé]ma|film|[eé]pisode/.test(hay)) {
+          return {
+            insertLabel: `Insérer un modèle « ${parentBranch.name} »`,
+            insertTemplate: `Bien reçu {{name}} ! Ta demande a bien été orientée vers la branche ${parentBranch.name}.`,
+            placeholder: `Ex. Voici la branche ${parentBranch.name} ! Quel titre recherches-tu ?`,
+            suggestions: Array.from(
+              new Set(['Parle-moi de Stranger Things', 'Note de One Piece', ...otherBranchSamples, 'Ça va ?']),
+            ).slice(0, 3),
+          };
+        }
+        if (/nutri|aliment|calorie|sucre|produit/.test(hay)) {
+          return {
+            insertLabel: `Insérer un modèle « ${parentBranch.name} »`,
+            insertTemplate: `Bien reçu {{name}} ! Ta demande a été orientée vers la branche ${parentBranch.name}.`,
+            placeholder: `Ex. Voici la branche ${parentBranch.name} ! Quel produit veux-tu analyser ?`,
+            suggestions: Array.from(
+              new Set(['Nutri-Score du Nutella', 'Calories du Coca-Cola', ...otherBranchSamples, 'Ça va ?']),
+            ).slice(0, 3),
+          };
+        }
+
+        return {
+          insertLabel: `Insérer un modèle « ${parentBranch.name} »`,
+          insertTemplate: `Bien reçu {{name}} ! Ta demande a bien été orientée vers la branche ${parentBranch.name}.`,
+          placeholder: `Ex. Réponse dédiée à la branche « ${parentBranch.name} ».`,
+          suggestions: Array.from(
+            new Set([...otherBranchSamples, 'Ça va ?', 'Aide']),
+          ).slice(0, 3),
+        };
+      }
+
+      // Bloc racine (Accueil)
+      const routerSuggestions = flow.decision
+        ? Array.from(
+            new Set([
+              ...flow.decision.branches.slice(0, 2).map(sampleForBranch),
+              'Ça va ?',
+            ]),
+          )
+        : ['Qui es-tu ?', 'Que sais-tu faire ?', 'Aide'];
+
+      return {
+        insertLabel: 'Insérer « Bonjour {{name}} ! »',
+        insertTemplate: `Bonjour {{name}} ! Je suis ${flow.name || 'ton bot'}, comment puis-je t’aider ?`,
+        placeholder: 'Ex. Bonjour {{name}} ! Bienvenue sur mon bot.',
+        suggestions: routerSuggestions,
+      };
+    })();
+
     const suggestions = leaf.suggestions ?? [];
-    const PRESET_SUGGESTIONS = ['Qui es-tu ?', 'Que sais-tu faire ?', 'Aide'];
+    const PRESET_SUGGESTIONS = contextualPresets.suggestions;
+    const isRootWithRouter = selected.kind === 'rootLeaf' && flow.decision !== null;
+    const effectiveTrigger =
+      leaf.trigger === 'always' ? 'always' : 'first_turn';
 
     const addSuggestion = (value: string) => {
       if (suggestions.length >= 4) return;
@@ -469,8 +570,59 @@ export function BlockInspector({
       <div className="rounded-2xl border border-slate-300 bg-white p-4 shadow-xs space-y-3.5">
         <div className="flex items-center gap-2 text-slate-700 font-extrabold text-xs uppercase tracking-wider">
           <MessageSquare className="w-4 h-4" />
-          <span>Configuration · Réponse Texte &amp; Suggestions</span>
+          <span>
+            {parentBranch
+              ? `Configuration · Réponse de la branche « ${parentBranch.name} »`
+              : isRootWithRouter
+                ? 'Configuration · Message d’accueil (avant le Routeur)'
+                : 'Configuration · Réponse Texte & Suggestions'}
+          </span>
         </div>
+
+        {isRootWithRouter && (
+          <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] text-blue-950">
+              <strong className="font-bold">Quand l’envoyer ?</strong>{' '}
+              <span className="text-blue-800">
+                {effectiveTrigger === 'first_turn'
+                  ? 'Au 1er message (Accueil), puis les messages suivants vont au Routeur.'
+                  : 'S’ajoute avant le Routeur à chaque message.'}
+              </span>
+            </div>
+            <div className="inline-flex rounded-lg bg-white border border-blue-200 p-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  updateLeaf((b) =>
+                    b.type === 'text' ? { ...b, trigger: 'first_turn' } : b,
+                  )
+                }
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                  effectiveTrigger === 'first_turn'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                1er message (Accueil)
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateLeaf((b) =>
+                    b.type === 'text' ? { ...b, trigger: 'always' } : b,
+                  )
+                }
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                  effectiveTrigger === 'always'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                À chaque message
+              </button>
+            </div>
+          </div>
+        )}
 
         {canUseGenerated && (
           <div className="inline-flex rounded-lg bg-slate-100 p-1">
@@ -516,14 +668,14 @@ export function BlockInspector({
                     b.type === 'text'
                       ? {
                           ...b,
-                          template: `Bonjour {{name}} ! Je suis ${flow.name || 'ton bot'}, comment puis-je t’aider ?`,
+                          template: contextualPresets.insertTemplate,
                         }
                       : b,
                   )
                 }
                 className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold cursor-pointer transition-colors"
               >
-                Insérer « Bonjour {'{{name}}'} ! »
+                {contextualPresets.insertLabel}
               </button>
             </div>
             <textarea
@@ -535,7 +687,7 @@ export function BlockInspector({
                   b.type === 'text' ? { ...b, template: e.target.value } : b,
                 )
               }
-              placeholder="Ex. Bonjour {{name}} ! Bienvenue sur mon bot."
+              placeholder={contextualPresets.placeholder}
               maxLength={500}
               className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-blue-500"
             />
