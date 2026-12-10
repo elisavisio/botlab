@@ -7,8 +7,10 @@ import {
   type SharedBoardEntry,
 } from '@shared/bot';
 import {
+  DEFAULT_BOT_NAME,
   FULL_CAPABILITIES,
   MISSIONS,
+  STARTER_BOT_FLOW,
   type MissionProgressSnapshot,
 } from '@shared/missions';
 import {
@@ -189,14 +191,18 @@ export function StudioMode({
     }));
   };
 
-  const resetFlagsFromMission = (missionId: number) => {
+  const resetFlagsForMissionOnly = (missionId: number) => {
     setFlags((prev) => ({
       ...prev,
-      testedCount: missionId <= 1 ? 0 : prev.testedCount,
-      triggeredUncertainBranch: missionId <= 2 ? false : prev.triggeredUncertainBranch,
-      openedUnderTheHood: missionId <= 2 ? false : prev.openedUnderTheHood,
-      usedRealApi: missionId <= 3 ? false : prev.usedRealApi,
-      clickedA2UIButton: missionId <= 4 ? false : prev.clickedA2UIButton,
+      testedCount: missionId === 1 ? 0 : prev.testedCount,
+      triggeredUncertainBranch:
+        missionId === 2 ? false : prev.triggeredUncertainBranch,
+      openedUnderTheHood: missionId === 2 ? false : prev.openedUnderTheHood,
+      usedRealApi: missionId === 3 ? false : prev.usedRealApi,
+      clickedA2UIButton: missionId === 4 ? false : prev.clickedA2UIButton,
+      completedMissionIds: prev.completedMissionIds.filter(
+        (id) => id !== missionId,
+      ),
     }));
   };
 
@@ -213,17 +219,83 @@ export function StudioMode({
 
   const handleResetMission = (missionId: number) => {
     const target = MISSIONS.find((m) => m.id === missionId) ?? MISSIONS[0];
-    const fresh: BotFlow = {
-      ...structuredClone(target.starterFlow),
-      author: studentName || 'Élève',
-    };
+    let nextFlow: BotFlow;
+
+    if (missionId === 1) {
+      // Réinitialise uniquement l'étape 1 (nom, accueil et blocs racine), sans effacer un éventuel routeur déjà créé
+      nextFlow = {
+        ...flow,
+        name: DEFAULT_BOT_NAME,
+        author: studentName || flow.author || 'Élève',
+        input: structuredClone(STARTER_BOT_FLOW.input),
+        rootBlocks: [],
+      };
+    } else if (missionId === 2) {
+      // Réinitialise uniquement le Routeur Décision (étape 2) en conservant le bot de l'étape 1
+      nextFlow = {
+        ...flow,
+        decision: null,
+      };
+    } else if (missionId === 3) {
+      // Retire uniquement les blocs Appel API (étape 3) en conservant le reste (identité, accueil, routeur)
+      const stripApis = (blocks: BotFlow['rootBlocks']) =>
+        blocks.filter((b) => b.type !== 'api');
+      nextFlow = {
+        ...flow,
+        rootBlocks: stripApis(flow.rootBlocks),
+        decision: flow.decision
+          ? {
+              ...flow.decision,
+              branches: flow.decision.branches.map((br) => ({
+                ...br,
+                blocks: stripApis(br.blocks),
+              })),
+            }
+          : structuredClone(target.starterFlow.decision),
+      };
+    } else if (missionId === 4) {
+      // Retire uniquement les blocs Cerveau LLM et Interface A2UI (étape 4) en conservant routeur + API
+      const stripM4 = (blocks: BotFlow['rootBlocks']) =>
+        blocks.filter((b) => b.type !== 'llm' && b.type !== 'a2ui');
+      const hasAnyApi = [
+        ...flow.rootBlocks,
+        ...(flow.decision ? flow.decision.branches.flatMap((b) => b.blocks) : []),
+      ].some((b) => b.type === 'api');
+
+      nextFlow = hasAnyApi
+        ? {
+            ...flow,
+            rootBlocks: stripM4(flow.rootBlocks),
+            decision: flow.decision
+              ? {
+                  ...flow.decision,
+                  branches: flow.decision.branches.map((br) => ({
+                    ...br,
+                    blocks: stripM4(br.blocks),
+                  })),
+                }
+              : null,
+          }
+        : {
+            ...structuredClone(target.starterFlow),
+            name: flow.name !== DEFAULT_BOT_NAME ? flow.name : target.starterFlow.name,
+            author: studentName || 'Élève',
+          };
+    } else {
+      // Mission 5 (projet libre) : repart d'un projet vierge sans toucher à la validation des étapes 1 à 4
+      nextFlow = {
+        ...structuredClone(target.starterFlow),
+        author: studentName || 'Élève',
+      };
+    }
+
     setActiveMissionId(missionId);
-    setFlow(fresh);
+    setFlow(nextFlow);
     setMessages([]);
     setLastExecution(null);
     setInspectedExecution(null);
-    resetFlagsFromMission(missionId);
-    showToast(`Mission ${missionId} réinitialisée : tu repars à zéro pour cette étape.`);
+    resetFlagsForMissionOnly(missionId);
+    showToast(`Mission ${missionId} réinitialisée (les autres étapes sont conservées).`);
   };
 
   const handleLoadSolution = (solution: BotFlow, missionId: number) => {
@@ -235,7 +307,7 @@ export function StudioMode({
     setFlow(cloned);
     setLastExecution(null);
     setMessages([]);
-    resetFlagsFromMission(missionId);
+    resetFlagsForMissionOnly(missionId);
     showToast(`Exemple corrigé de la Mission ${missionId} chargé. Teste-le à droite.`);
   };
 
@@ -302,6 +374,20 @@ export function StudioMode({
 
   const activeMission =
     MISSIONS.find((m) => m.id === activeMissionId) ?? MISSIONS[0];
+  const isActiveMissionComplete = activeMission.checklist.every((item) =>
+    item.check(flow, progressSnapshot),
+  );
+
+  useEffect(() => {
+    if (isPresenterDemo || !isActiveMissionComplete) return;
+    setFlags((prev) => {
+      if (prev.completedMissionIds.includes(activeMissionId)) return prev;
+      return {
+        ...prev,
+        completedMissionIds: [...prev.completedMissionIds, activeMissionId],
+      };
+    });
+  }, [activeMissionId, isActiveMissionComplete, isPresenterDemo]);
   // En mode démo/crash-test animateur, tous les outils restent actifs ;
   // en mode élève, seuls les éléments requis pour la mission active sont activés.
   const capabilities = isPresenterDemo
@@ -452,6 +538,7 @@ export function StudioMode({
         <MissionsPanel
           flow={flow}
           progress={progressSnapshot}
+          completedMissionIds={flags.completedMissionIds}
           activeMissionId={activeMissionId}
           collapsed={missionsCollapsed}
           onSelectMission={setActiveMissionId}

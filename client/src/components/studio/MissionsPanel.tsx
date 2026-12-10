@@ -16,6 +16,7 @@ import {
 interface MissionsPanelProps {
   flow: BotFlow;
   progress: MissionProgressSnapshot;
+  completedMissionIds: number[];
   activeMissionId: number;
   collapsed: boolean;
   onSelectMission: (missionId: number) => void;
@@ -27,6 +28,7 @@ interface MissionsPanelProps {
 export function MissionsPanel({
   flow,
   progress,
+  completedMissionIds,
   activeMissionId,
   collapsed,
   onSelectMission,
@@ -39,8 +41,15 @@ export function MissionsPanel({
       ...item,
       done: item.check(flow, progress),
     }));
-    const completedCount = items.filter((i) => i.done).length;
-    const isComplete = completedCount === items.length;
+    const liveCompletedCount = items.filter((i) => i.done).length;
+    const isLiveComplete = liveCompletedCount === items.length;
+    const isPersistedComplete =
+      mission.id !== activeMissionId &&
+      completedMissionIds.includes(mission.id);
+    const isComplete = isLiveComplete || isPersistedComplete;
+    const completedCount = isPersistedComplete
+      ? items.length
+      : liveCompletedCount;
     return { mission, items, completedCount, isComplete };
   });
 

@@ -16,6 +16,7 @@ export interface StoredMissionFlags {
   triggeredUncertainBranch: boolean;
   usedRealApi: boolean;
   clickedA2UIButton: boolean;
+  completedMissionIds: number[];
 }
 
 const DEFAULT_FLAGS: StoredMissionFlags = {
@@ -24,6 +25,7 @@ const DEFAULT_FLAGS: StoredMissionFlags = {
   triggeredUncertainBranch: false,
   usedRealApi: false,
   clickedA2UIButton: false,
+  completedMissionIds: [],
 };
 
 export function getOrCreateSessionId(): string {
@@ -118,17 +120,23 @@ export function saveBotFlow(flow: BotFlow): void {
 export function loadMissionFlags(): StoredMissionFlags {
   try {
     const raw = localStorage.getItem(KEYS.missionFlags);
-    if (!raw) return { ...DEFAULT_FLAGS };
+    if (!raw) return { ...DEFAULT_FLAGS, completedMissionIds: [] };
     const parsed = JSON.parse(raw) as Partial<StoredMissionFlags>;
+    const completedMissionIds = Array.isArray(parsed.completedMissionIds)
+      ? parsed.completedMissionIds.filter(
+          (id): id is number => typeof id === 'number' && Number.isInteger(id),
+        )
+      : [];
     return {
       testedCount: Number(parsed.testedCount) || 0,
       openedUnderTheHood: Boolean(parsed.openedUnderTheHood),
       triggeredUncertainBranch: Boolean(parsed.triggeredUncertainBranch),
       usedRealApi: Boolean(parsed.usedRealApi),
       clickedA2UIButton: Boolean(parsed.clickedA2UIButton),
+      completedMissionIds,
     };
   } catch {
-    return { ...DEFAULT_FLAGS };
+    return { ...DEFAULT_FLAGS, completedMissionIds: [] };
   }
 }
 
