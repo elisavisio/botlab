@@ -23,6 +23,13 @@ export function pinAuthMiddleware(
     return;
   }
 
+  // Routes publiques de jeu mobile via QR Code (/api/play/:id et /api/play/:id/chat)
+  // Restent protégées par le rate-limiting global et ne permettent que d'exécuter un bot déjà partagé.
+  if (req.path.startsWith('/play/')) {
+    next();
+    return;
+  }
+
   // GET /api/submissions est protégé spécifiquement par presenterPinMiddleware
   if (req.path === '/submissions' && req.method === 'GET') {
     next();

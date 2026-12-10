@@ -169,3 +169,63 @@ export function fetchSubmissions(
       : undefined,
   });
 }
+
+export interface SharedBotLinkResponse {
+  shareId: string;
+  urlPath: string;
+  updated: boolean;
+  entry: SharedBoardEntry;
+}
+
+export interface PublicPlayableBot {
+  id: string;
+  botName: string;
+  author: string;
+  sharedAt: string;
+  welcomePrompt: string;
+  sampleMessages: string[];
+  hasWelcomeBeforeRouter: boolean;
+}
+
+export interface PlayChatResponse {
+  replyText?: string;
+  replySuggestions?: string[];
+  replyMessages?: Array<{ text: string; suggestions?: string[] }>;
+  conversationStage?: 'welcome' | 'active';
+  a2ui: A2UIPayload | null;
+  a2uiValidated: boolean;
+  latencyMs: number;
+  usedDemoFallback: boolean;
+}
+
+export function shareBotForMobile(params: {
+  author: string;
+  botName: string;
+  flow: BotFlow;
+}): Promise<SharedBotLinkResponse> {
+  return apiFetch<SharedBotLinkResponse>('/api/shared', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+}
+
+export function fetchPlayableBot(id: string): Promise<PublicPlayableBot> {
+  return apiFetch<PublicPlayableBot>(`/api/play/${encodeURIComponent(id)}`);
+}
+
+export function sendPlayableBotMessage(
+  id: string,
+  params: {
+    message: string;
+    visitorName?: string;
+    conversationTurn?: number;
+  },
+): Promise<PlayChatResponse> {
+  return apiFetch<PlayChatResponse>(
+    `/api/play/${encodeURIComponent(id)}/chat`,
+    {
+      method: 'POST',
+      body: JSON.stringify(params),
+    },
+  );
+}

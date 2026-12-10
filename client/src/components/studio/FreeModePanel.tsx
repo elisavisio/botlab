@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  QrCode,
   RotateCcw,
   Share2,
   Star,
@@ -24,6 +25,7 @@ interface FreeModePanelProps {
   onExportJson: () => void;
   onImportJson: (raw: string) => void;
   onShareToBoard: () => void;
+  onOpenQrShare: () => void;
 }
 
 export function FreeModePanel({
@@ -37,6 +39,7 @@ export function FreeModePanel({
   onExportJson,
   onImportJson,
   onShareToBoard,
+  onOpenQrShare,
 }: FreeModePanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -145,6 +148,16 @@ export function FreeModePanel({
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-0.5">
             Actions
           </div>
+
+          <button
+            id="btn-free-qr-mobile"
+            type="button"
+            onClick={onOpenQrShare}
+            className="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span>QR Code (Jouer sur mobile)</span>
+          </button>
 
           <button
             id="btn-free-share-board"

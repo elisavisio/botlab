@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { BotFlowSchema, type SharedBoardEntry } from '../../../shared/bot.js';
 import { presenterPinMiddleware } from '../middleware/pinAuth.js';
+import { registerSubmittedBotPlayable } from '../services/sharedStore.js';
 
 export const submissionsRouter = Router();
 
@@ -55,6 +56,7 @@ submissionsRouter.post('/submissions', (req, res) => {
     submissionsMap.delete(mapKey);
   }
   submissionsMap.set(mapKey, entry);
+  registerSubmittedBotPlayable(entry);
 
   // Limite stricte aux 30 derniers bots en RAM (éviction FIFO des plus anciens)
   while (submissionsMap.size > MAX_SUBMISSIONS) {
@@ -68,6 +70,7 @@ submissionsRouter.post('/submissions', (req, res) => {
 
   res.status(existing ? 200 : 201).json({
     entry,
+    urlPath: `/play/${entry.id}`,
     updated: Boolean(existing),
     total: submissionsMap.size,
   });

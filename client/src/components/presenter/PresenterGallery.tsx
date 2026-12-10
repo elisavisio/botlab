@@ -12,6 +12,7 @@ import {
   Globe,
   LayoutGrid,
   Presentation,
+  QrCode,
   RefreshCw,
   Sparkles,
   Star,
@@ -22,6 +23,7 @@ import {
   fetchSubmissions,
   type ServerConfig,
 } from '../../lib/api';
+import { ShareQrModal } from '../ShareQrModal';
 
 interface PresenterGalleryProps {
   serverConfig: ServerConfig | null;
@@ -59,6 +61,7 @@ export function PresenterGallery({
   const [maxItems, setMaxItems] = useState(30);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [qrEntry, setQrEntry] = useState<SharedBoardEntry | null>(null);
 
   const loadGallery = useCallback(async () => {
     setLoading(true);
@@ -292,14 +295,25 @@ export function PresenterGallery({
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onCrashTestBot(entry)}
-                      className="btn-crashtest-bot w-full py-2.5 px-3.5 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                    >
-                      <FlaskConical className="w-4 h-4" />
-                      <span>Ouvrir &amp; Crash-tester en 1 clic</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onCrashTestBot(entry)}
+                        className="btn-crashtest-bot flex-1 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                      >
+                        <FlaskConical className="w-4 h-4" />
+                        <span>Crash-tester</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQrEntry(entry)}
+                        title="Afficher le QR Code mobile au tableau"
+                        className="py-2.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                      >
+                        <QrCode className="w-4 h-4" />
+                        <span>QR Code</span>
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -307,6 +321,16 @@ export function PresenterGallery({
           )}
         </div>
       </main>
+
+      <ShareQrModal
+        open={Boolean(qrEntry)}
+        botName={qrEntry?.botName || 'Bot'}
+        author={qrEntry?.author || 'Élève'}
+        shareUrl={
+          qrEntry ? `${window.location.origin}/play/${qrEntry.id}` : null
+        }
+        onClose={() => setQrEntry(null)}
+      />
     </div>
   );
 }

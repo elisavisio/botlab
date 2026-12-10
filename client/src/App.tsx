@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SharedBoardEntry } from '@shared/bot';
+import { PlayBotPage } from './components/PlayBotPage';
 import { PresenterGallery } from './components/presenter/PresenterGallery';
 import { PresenterGate } from './components/presenter/PresenterGate';
 import { PresenterMode } from './components/presenter/PresenterMode';
@@ -19,11 +20,23 @@ import {
 type AppRoute =
   | 'home'
   | 'studio'
+  | 'play'
   | 'presenter'
   | 'presenter_gallery'
   | 'presenter_studio';
 
+function extractPlayBotId(): string | null {
+  const pathMatch = window.location.pathname.match(/(?:^|\/)play\/([^/?#]+)/i);
+  if (pathMatch?.[1]) return decodeURIComponent(pathMatch[1]);
+  const hashMatch = window.location.hash.replace(/^#/, '').match(/(?:^|\/)play\/([^/?#]+)/i);
+  if (hashMatch?.[1]) return decodeURIComponent(hashMatch[1]);
+  return null;
+}
+
 function resolveRouteFromLocation(): AppRoute {
+  if (extractPlayBotId()) {
+    return 'play';
+  }
   const path = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
   const hash = window.location.hash.replace(/^#/, '').toLowerCase().replace(/\/+$/, '');
   const modeParam = new URLSearchParams(window.location.search).get('mode')?.toLowerCase();
@@ -46,7 +59,7 @@ function resolveRouteFromLocation(): AppRoute {
 
 function getBasePrefix(): string {
   const clean = window.location.pathname.replace(/\/+$/, '');
-  const match = clean.match(/^(.*?)(\/presenter(?:\/gallery|\/studio)?|\/studio)$/i);
+  const match = clean.match(/^(.*?)(\/presenter(?:\/gallery|\/studio)?|\/studio|\/play\/[^/]+)$/i);
   if (match) return match[1];
   return '';
 }
@@ -58,6 +71,8 @@ function routeToPath(route: AppRoute): string {
       return base || '/';
     case 'studio':
       return `${base}/studio`;
+    case 'play':
+      return window.location.pathname;
     case 'presenter':
       return `${base}/presenter`;
     case 'presenter_gallery':
@@ -100,7 +115,7 @@ export function App() {
       })
       .catch(() => {
         setServerConfig({
-          version: '1.2.0',
+          version: '1.3.0',
           pinRequired: false,
           presenterPinRequired: false,
           demoMode: true,
@@ -117,8 +132,15 @@ export function App() {
       });
   }, []);
 
+  const [playBotId, setPlayBotId] = useState<string | null>(() =>
+    extractPlayBotId(),
+  );
+
   useEffect(() => {
-    const syncRoute = () => setRoute(resolveRouteFromLocation());
+    const syncRoute = () => {
+      setPlayBotId(extractPlayBotId());
+      setRoute(resolveRouteFromLocation());
+    };
     window.addEventListener('popstate', syncRoute);
     window.addEventListener('hashchange', syncRoute);
     return () => {
@@ -134,6 +156,11 @@ export function App() {
     }
     setRoute(next);
   };
+
+  // Page mobile publique d'un bot partagé par QR Code (/play/:id)
+  if (route === 'play' && playBotId) {
+    return <PlayBotPage shareId={playBotId} version={serverConfig?.version} />;
+  }
 
   const isPresenterRoute =
     route === 'presenter' ||

@@ -16,6 +16,7 @@ import { apisRouter } from './routes/apis.js';
 import { configRouter } from './routes/config.js';
 import { demoRouter } from './routes/demo.js';
 import { executeRouter } from './routes/execute.js';
+import { playRouter } from './routes/play.js';
 import { submissionsRouter } from './routes/submissions.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -57,6 +58,7 @@ app.use('/api', configRouter);
 app.use('/api', demoRouter);
 app.use('/api', apisRouter);
 app.use('/api', executeRouter);
+app.use('/api', playRouter);
 app.use('/api', submissionsRouter);
 
 // En production (ou après build), sert le build statique React/Vite sur le même port

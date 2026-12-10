@@ -18,6 +18,7 @@ import {
   Bot,
   FlaskConical,
   Presentation,
+  QrCode,
   Share2,
   Sparkles,
   Star,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react';
 import {
   executeBot,
+  shareBotForMobile,
   submitBotToGallery,
   type ServerConfig,
 } from '../../lib/api';
@@ -39,6 +41,7 @@ import {
   saveMissionFlags,
   type StoredMissionFlags,
 } from '../../lib/storage';
+import { ShareQrModal } from '../ShareQrModal';
 import { ArchitectScoreCard } from './ArchitectScoreCard';
 import { BlockCanvas } from './BlockCanvas';
 import { ChatSimulator, type ChatMessage } from './ChatSimulator';
@@ -119,6 +122,10 @@ export function StudioMode({
     useState<BotExecutionResult | null>(null);
 
   const [scoreModalOpen, setScoreModalOpen] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [qrShareUrl, setQrShareUrl] = useState<string | null>(null);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrError, setQrError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [shareStatus, setShareStatus] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -431,6 +438,29 @@ export function StudioMode({
     }
   };
 
+  const handleOpenQrShare = async () => {
+    setQrModalOpen(true);
+    setQrLoading(true);
+    setQrError(null);
+    setQrShareUrl(null);
+    try {
+      const resp = await shareBotForMobile({
+        author: inspectedSubmission?.author || studentName || 'Élève',
+        botName: flow.name.trim() || 'Mon Bot',
+        flow,
+      });
+      setQrShareUrl(`${window.location.origin}${resp.urlPath}`);
+    } catch (err) {
+      setQrError(
+        err instanceof Error
+          ? err.message
+          : 'Impossible de générer le QR Code pour le moment.',
+      );
+    } finally {
+      setQrLoading(false);
+    }
+  };
+
   const progressSnapshot: MissionProgressSnapshot = {
     ...flags,
     lastExecution,
@@ -558,6 +588,19 @@ export function StudioMode({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {(isFreeMode || isPresenterDemo || capabilities.showShareButton) && (
+            <button
+              id="btn-header-qr-mobile"
+              type="button"
+              onClick={() => void handleOpenQrShare()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-extrabold cursor-pointer transition-colors"
+              title="Partager ce bot par QR Code pour y jouer sur mobile"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">QR Mobile</span>
+            </button>
+          )}
+
           {capabilities.showArchitectScore && (
             <button
               id="btn-open-score"
@@ -636,6 +679,7 @@ export function StudioMode({
             onExportJson={handleExportJson}
             onImportJson={handleImportJson}
             onShareToBoard={() => void handleShareToBoard()}
+            onOpenQrShare={() => void handleOpenQrShare()}
           />
         ) : (
           <MissionsPanel
@@ -710,6 +754,16 @@ export function StudioMode({
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onShareToBoard={() => void handleShareToBoard()}
+      />
+
+      <ShareQrModal
+        open={qrModalOpen}
+        botName={flow.name.trim() || 'Mon Bot'}
+        author={inspectedSubmission?.author || studentName || 'Élève'}
+        shareUrl={qrShareUrl}
+        loading={qrLoading}
+        error={qrError}
+        onClose={() => setQrModalOpen(false)}
       />
     </div>
   );
