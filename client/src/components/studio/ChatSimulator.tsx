@@ -90,7 +90,7 @@ export function ChatSimulator({
             </div>
             <div className="space-y-1">
               <div className="font-bold text-sm text-slate-900">
-                Prêt à tester, {studentName || 'Élève'}
+                Bonjour, je suis {flow.name.trim() || 'ton bot'}
               </div>
               <p className="text-xs text-slate-500">
                 {flow.input.welcomePrompt}
