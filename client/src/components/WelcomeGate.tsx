@@ -78,11 +78,23 @@ export function WelcomeGate({
             <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
               <Bot className="w-5 h-5" />
             </div>
-            <div>
+            <div className="flex items-center gap-2">
               <span className="font-extrabold text-lg tracking-tight text-slate-900">
                 BotLab
               </span>
-              <span className="ml-2 text-xs font-medium text-slate-500 hidden sm:inline">
+              {serverConfig?.version && (
+                <span
+                  title={
+                    serverConfig.buildSha
+                      ? `Build ${serverConfig.buildSha}`
+                      : undefined
+                  }
+                  className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500"
+                >
+                  v{serverConfig.version}
+                </span>
+              )}
+              <span className="text-xs font-medium text-slate-500 hidden sm:inline">
                 Atelier Agents IA · Classe de 3ème
               </span>
             </div>

@@ -13,6 +13,8 @@ import {
 } from './storage';
 
 export interface ServerConfig {
+  version: string;
+  buildSha?: string;
   pinRequired: boolean;
   presenterPinRequired: boolean;
   demoMode: boolean;

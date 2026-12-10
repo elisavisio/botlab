@@ -14,6 +14,8 @@ configRouter.get('/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'botlab',
+    version: config.appVersion,
+    buildSha: config.buildSha || undefined,
     demoMode: !hasGeminiKey(),
     uptimeSec: Math.round(process.uptime()),
   });
@@ -21,6 +23,8 @@ configRouter.get('/health', (_req, res) => {
 
 configRouter.get('/config', (_req, res) => {
   res.json({
+    version: config.appVersion,
+    buildSha: config.buildSha || undefined,
     pinRequired: isPinRequired(),
     presenterPinRequired: isPresenterPinRequired(),
     demoMode: !hasGeminiKey(),

@@ -300,6 +300,18 @@ export function StudioMode({
               <Bot className="w-4 h-4" />
             </div>
             <span className="font-extrabold text-sm text-slate-900">BotLab</span>
+            {serverConfig?.version && (
+              <span
+                title={
+                  serverConfig.buildSha
+                    ? `Build ${serverConfig.buildSha}`
+                    : undefined
+                }
+                className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500"
+              >
+                v{serverConfig.version}
+              </span>
+            )}
           </button>
 
           <span className="text-slate-300 hidden sm:inline">|</span>

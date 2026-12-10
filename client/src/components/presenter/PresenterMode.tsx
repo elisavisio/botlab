@@ -109,6 +109,19 @@ export function PresenterMode({
             <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
               Animateur
             </span>
+            {serverConfig?.version && (
+              <span
+                title={
+                  serverConfig.buildSha
+                    ? `Build ${serverConfig.buildSha}`
+                    : undefined
+                }
+                className="text-[11px] font-mono font-semibold text-slate-400"
+              >
+                v{serverConfig.version}
+                {serverConfig.buildSha ? ` · ${serverConfig.buildSha}` : ''}
+              </span>
+            )}
           </div>
 
           <nav className="inline-flex rounded-xl bg-slate-100 p-1 ml-2">

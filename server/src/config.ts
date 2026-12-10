@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,11 +11,35 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
 dotenv.config();
 
+function resolveAppVersion(): string {
+  const fromEnv = (process.env.APP_VERSION || '').trim();
+  if (fromEnv) return fromEnv;
+
+  const pkgCandidates = [
+    path.resolve(__dirname, '../../package.json'), // server/package.json (dev)
+    path.resolve(__dirname, '../../../package.json'), // root package.json (dev)
+    path.resolve(__dirname, '../../../../package.json'), // root package.json (prod dist)
+  ];
+  for (const p of pkgCandidates) {
+    try {
+      if (fs.existsSync(p)) {
+        const parsed = JSON.parse(fs.readFileSync(p, 'utf8')) as { version?: string };
+        if (parsed.version) return parsed.version;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return '1.1.0';
+}
+
 /**
  * Configuration centralisée du serveur BotLab.
  * GEMINI_API_KEY, WORKSHOP_PIN et PRESENTER_PIN restent strictement côté serveur.
  */
 export const config = {
+  appVersion: resolveAppVersion(),
+  buildSha: (process.env.GIT_SHA || '').trim(),
   port: Number(process.env.PORT) || 3000,
   nodeEnv: process.env.NODE_ENV || 'development',
   geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),

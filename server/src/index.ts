@@ -80,7 +80,10 @@ if (clientDistDir) {
 }
 
 app.listen(config.port, '0.0.0.0', () => {
-  console.log(`\n🚀 BotLab serveur démarré sur http://0.0.0.0:${config.port}`);
+  const versionLabel = config.buildSha
+    ? `v${config.appVersion} (${config.buildSha})`
+    : `v${config.appVersion}`;
+  console.log(`\n🚀 BotLab ${versionLabel} démarré sur http://0.0.0.0:${config.port}`);
   console.log(
     `   • Mode IA       : ${hasGeminiKey() ? 'Gemini API live (gemini-decision-1 + gemini-3.5-flash-lite)' : 'Mode Démo locale (fallback sans clé API)'}`,
   );

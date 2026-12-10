@@ -7,6 +7,9 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
+ARG APP_VERSION=""
+ARG GIT_SHA=""
+
 COPY package.json package-lock.json* tsconfig.base.json ./
 COPY server/package.json ./server/
 COPY client/package.json ./client/
@@ -17,14 +20,21 @@ COPY shared ./shared
 COPY server ./server
 COPY client ./client
 
+ENV VITE_APP_VERSION=$APP_VERSION
+ENV VITE_GIT_SHA=$GIT_SHA
 RUN npm run build
 
 # --- Étape 2 : Image de production légère ---
 FROM node:22-alpine AS runner
 WORKDIR /app
 
+ARG APP_VERSION=""
+ARG GIT_SHA=""
+
 ENV NODE_ENV=production
 ENV PORT=3000
+ENV APP_VERSION=$APP_VERSION
+ENV GIT_SHA=$GIT_SHA
 
 COPY package.json package-lock.json* ./
 COPY server/package.json ./server/
