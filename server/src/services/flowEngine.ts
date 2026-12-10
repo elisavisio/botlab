@@ -67,10 +67,10 @@ export function buildValidatedA2UIPayload(params: {
     });
   }
 
-  // Mode personnalisé (ex: Mission 1 « Bonjour le monde ») ou aucune API branchée
+  // Mode personnalisé ou aucune API branchée
   if (block.dataSource === 'custom' || !apiData) {
     const subName = studentName || 'Élève';
-    const replaceVars = (s: string) => s.replace(/\{\{prenom\}\}/gi, subName);
+    const replaceVars = (s: string) => s.replace(/\{\{(name|prenom)\}\}/gi, subName);
 
     if (block.components.card) {
       components.push({
@@ -521,6 +521,7 @@ export async function executeBotFlow(params: {
     apiData: ExternalApiData | null;
     llmText: string | null;
     replyText: string | undefined;
+    replySuggestions: string[] | undefined;
     a2ui: A2UIPayload | null;
     a2uiValidated: boolean;
     selectedBranchId: string | null;
@@ -535,6 +536,7 @@ export async function executeBotFlow(params: {
     apiData: null,
     llmText: null,
     replyText: undefined,
+    replySuggestions: undefined,
     a2ui: null,
     a2uiValidated: false,
     selectedBranchId: null,
@@ -612,7 +614,7 @@ export async function executeBotFlow(params: {
         const t0 = Date.now();
         if (block.mode === 'static' && block.template.trim().length > 0) {
           ctx.replyText = block.template.replace(
-            /\{\{prenom\}\}/gi,
+            /\{\{(name|prenom)\}\}/gi,
             studentName || 'Élève',
           );
         } else {
@@ -621,13 +623,25 @@ export async function executeBotFlow(params: {
             ctx.apiData?.summaryText ||
             `Message bien reçu : « ${message} ».`;
         }
+        const cleanSuggestions = (block.suggestions ?? [])
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 4);
+        ctx.replySuggestions =
+          cleanSuggestions.length > 0 ? cleanSuggestions : undefined;
+
         steps.push({
           blockId: block.id,
           blockType: 'text',
-          label: 'Réponse Texte simple',
+          label: 'Réponse Texte',
           status: 'ok',
           latencyMs: Math.max(1, Date.now() - t0),
-          detail: block.mode === 'static' ? 'Message statique' : 'Synthèse texte',
+          detail:
+            cleanSuggestions.length > 0
+              ? `${block.mode === 'static' ? 'Texte statique' : 'Texte généré'} · ${cleanSuggestions.length} suggestion(s)`
+              : block.mode === 'static'
+                ? 'Message statique'
+                : 'Synthèse texte',
         });
       } else if (block.type === 'a2ui') {
         const t0 = Date.now();
@@ -773,6 +787,7 @@ export async function executeBotFlow(params: {
 
   return {
     replyText: ctx.replyText,
+    replySuggestions: ctx.replySuggestions,
     a2ui: ctx.a2ui,
     a2uiValidated: ctx.a2uiValidated,
     traversedBlockIds,

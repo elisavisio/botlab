@@ -174,6 +174,27 @@ export function StudioMode({
     setFlags((prev) => ({ ...prev, openedUnderTheHood: true }));
   };
 
+  const handleResetMission = (missionId: number) => {
+    const target = MISSIONS.find((m) => m.id === missionId) ?? MISSIONS[0];
+    const fresh: BotFlow = {
+      ...structuredClone(target.starterFlow),
+      author: studentName || 'Élève',
+    };
+    setActiveMissionId(missionId);
+    setFlow(fresh);
+    setMessages([]);
+    setLastExecution(null);
+    setInspectedExecution(null);
+    setFlags((prev) => ({
+      ...prev,
+      testedCount: 0,
+      ...(missionId === 2 ? { triggeredUncertainBranch: false, openedUnderTheHood: false } : {}),
+      ...(missionId === 3 ? { usedRealApi: false } : {}),
+      ...(missionId === 4 ? { clickedA2UIButton: false } : {}),
+    }));
+    showToast(`Mission ${missionId} réinitialisée : tu repars à zéro pour cette étape.`);
+  };
+
   const handleLoadSolution = (solution: BotFlow, missionId: number) => {
     const cloned: BotFlow = {
       ...structuredClone(solution),
@@ -391,6 +412,7 @@ export function StudioMode({
           collapsed={missionsCollapsed}
           onSelectMission={setActiveMissionId}
           onToggleCollapse={() => setMissionsCollapsed((v) => !v)}
+          onResetMission={handleResetMission}
           onLoadSolution={handleLoadSolution}
         />
 
@@ -403,6 +425,11 @@ export function StudioMode({
             isPresenterDemo
               ? 'Mode Animateur · Tous les blocs débloqués'
               : `Mission ${activeMission.id} · ${activeMission.title}`
+          }
+          onResetStage={
+            isPresenterDemo
+              ? undefined
+              : () => handleResetMission(activeMission.id)
           }
           onChangeFlow={setFlow}
         />

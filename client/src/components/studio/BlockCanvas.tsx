@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   MessageSquare,
   Plus,
+  RotateCcw,
   Trash2,
   UserCheck,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ interface BlockCanvasProps {
   selectedBranchId: string | null;
   capabilities: MissionCapabilities;
   stageBanner?: string;
+  onResetStage?: () => void;
   onChangeFlow: (next: BotFlow) => void;
 }
 
@@ -53,7 +55,8 @@ function createDefaultLeaf(
         id,
         type: 'text',
         mode: capabilities.allowedBlockTypes.includes('api') ? 'generated' : 'static',
-        template: 'Bonjour {{prenom}} !',
+        template: 'Bonjour {{name}} !',
+        suggestions: [],
       };
     case 'a2ui': {
       const isSimpleStage = !capabilities.allowA2UIDataSourceSwitch;
@@ -108,17 +111,23 @@ function describeLeaf(block: LeafBlock): {
         colorClass: 'border-sky-200 bg-sky-50/40 text-sky-900',
         icon: Brain,
       };
-    case 'text':
+    case 'text': {
+      const sugCount = block.suggestions?.length ?? 0;
+      const baseText =
+        block.mode === 'static'
+          ? block.template.slice(0, 62) || 'Message statique'
+          : 'Résultat texte issu de l’API / LLM';
       return {
-        title: 'Réponse Texte simple',
+        title: 'Réponse Texte',
         subtitle:
-          block.mode === 'static'
-            ? block.template.slice(0, 68) || 'Message statique'
-            : 'Résultat texte issu de l’API / LLM',
-        badge: block.mode === 'static' ? 'Statique' : 'Texte',
+          sugCount > 0
+            ? `${baseText} · ${sugCount} suggestion${sugCount > 1 ? 's' : ''}`
+            : baseText,
+        badge: sugCount > 0 ? `${sugCount} sugg.` : block.mode === 'static' ? 'Statique' : 'Texte',
         colorClass: 'border-slate-300 bg-slate-50 text-slate-800',
         icon: MessageSquare,
       };
+    }
     case 'a2ui': {
       const activeComps = [
         block.components.card && 'Carte',
@@ -146,9 +155,10 @@ export function BlockCanvas({
   selectedBranchId,
   capabilities,
   stageBanner,
+  onResetStage,
   onChangeFlow,
 }: BlockCanvasProps) {
-  const [selected, setSelected] = useState<SelectedBlockRef | null>(null);
+  const [selected, setSelected] = useState<SelectedBlockRef | null>({ kind: 'input' });
   const [activeBranchTab, setActiveBranchTab] = useState<string>('');
 
   // Synchronise l'onglet de branche actif quand le routeur change ou qu'un message est exécuté
@@ -387,10 +397,10 @@ export function BlockCanvas({
             id="btn-add-text"
             type="button"
             onClick={() => onAdd('text')}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Texte</span>
+            <span>Réponse Texte</span>
           </button>
         )}
       </div>
@@ -405,10 +415,23 @@ export function BlockCanvas({
         <div className="max-w-2xl mx-auto space-y-2.5">
           {stageBanner && (
             <div className="rounded-xl bg-white border border-slate-200 px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
-              <span className="font-bold text-slate-800">{stageBanner}</span>
-              <span className="text-[11px] text-slate-500">
-                Clique sur un bloc pour le régler
-              </span>
+              <span className="font-bold text-slate-800 truncate">{stageBanner}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                {onResetStage && (
+                  <button
+                    id="btn-canvas-reset-stage"
+                    type="button"
+                    onClick={() => {
+                      onResetStage();
+                      setSelected({ kind: 'input' });
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer transition-colors"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Recommencer l’étape</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

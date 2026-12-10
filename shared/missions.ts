@@ -50,6 +50,8 @@ export interface MissionDefinition {
     label: string;
     check: (flow: BotFlow, progress: MissionProgressSnapshot) => boolean;
   }[];
+  /** Point de départ propre utilisé quand l'élève clique sur « Recommencer l'étape » */
+  starterFlow: BotFlow;
   solutionFlow: BotFlow;
 }
 
@@ -60,23 +62,46 @@ function getAllLeafBlocks(flow: BotFlow) {
   ];
 }
 
+export const DEFAULT_BOT_NAME = 'Mon Bot';
+export const DEFAULT_WELCOME_PROMPT = 'Écris un message ci-dessous pour tester ton bot.';
+
 /**
- * Les 5 Missions progressives de l'atelier BotLab (classe de 3ème).
- * Chaque mission n'active que les blocs et options nécessaires pour éviter
- * de surcharger l'interface et permettre à chaque élève d'avancer sereinement.
+ * Bot de départ VIERGE pour la Mission 1 (aucun bloc pré-rempli).
+ */
+export const STARTER_BOT_FLOW: BotFlow = {
+  id: 'starter-bot',
+  name: DEFAULT_BOT_NAME,
+  author: 'Élève',
+  input: {
+    id: 'input-1',
+    type: 'input',
+    welcomePrompt: DEFAULT_WELCOME_PROMPT,
+    sampleMessages: ['Bonjour !'],
+  },
+  rootBlocks: [],
+  decision: null,
+};
+
+/**
+ * Les 5 Missions progressives de l'atelier BotLab (classe de 3ème) :
+ * 1. Nom + accueil + Réponse Texte avec {{name}} et suggestions cliquables
+ * 2. Routeur de décision (gemini-decision-1) + seuil + Sous le capot
+ * 3. Appel API réelle (Météo, Séries, Pokémon, Nutrition)
+ * 4. Cerveau LLM (texte généré) puis Interface A2UI
+ * 5. Projet Architecte Solution complet + Score + Partager au tableau
  */
 export const MISSIONS: MissionDefinition[] = [
   {
     id: 1,
-    title: 'Premier contact (A2UI)',
-    subtitle: 'Mission 1 · Carte et boutons interactifs',
+    title: 'Premier contact (Texte)',
+    subtitle: 'Mission 1 · Nom, accueil et suggestions',
     badge: 'Étape 1',
-    goal: 'Construis un accueil clair avec une Carte A2UI et au moins 2 Boutons d’action cliquables.',
-    hint: 'Clique sur « + Interface A2UI », vérifie que « Carte » et « Boutons d’action » sont cochés, personnalise le titre puis teste dans le chat à droite.',
-    unlockedSummary: 'Interface A2UI (Carte + Boutons)',
+    goal: 'Donne un nom et un message d’accueil à ton bot, ajoute un bloc Réponse Texte avec « Bonjour {{name}} » et au moins une suggestion cliquable, puis teste-le.',
+    hint: '1) Clique sur le bloc Entrée pour renommer ton bot et écrire son accueil. 2) Clique sur « + Réponse Texte », utilise « Bonjour {{name}} ! » et ajoute une suggestion. 3) Envoie un message à droite.',
+    unlockedSummary: 'Entrée Utilisateur · Réponse Texte + Suggestions',
     capabilities: {
-      allowedBlockTypes: ['a2ui', 'text'],
-      a2uiComponents: ['card', 'actionButtons'],
+      allowedBlockTypes: ['text'],
+      a2uiComponents: [],
       allowA2UIDataSourceSwitch: false,
       allowLlmThinkingSwitch: false,
       showUnderTheHood: false,
@@ -86,62 +111,49 @@ export const MISSIONS: MissionDefinition[] = [
     },
     checklist: [
       {
-        id: 'm1-a2ui-card',
-        label: 'Ajouter un bloc Interface A2UI avec une Carte activée',
+        id: 'm1-identity',
+        label: 'Donner un nom et un message d’accueil personnalisés au bot',
         check: (flow) =>
-          getAllLeafBlocks(flow).some(
-            (b) => b.type === 'a2ui' && b.components.card,
-          ),
+          flow.name.trim().length >= 2 &&
+          flow.name.trim() !== DEFAULT_BOT_NAME &&
+          flow.input.welcomePrompt.trim().length >= 4 &&
+          flow.input.welcomePrompt.trim() !== DEFAULT_WELCOME_PROMPT,
       },
       {
-        id: 'm1-a2ui-buttons',
-        label: 'Activer au moins 2 Boutons d’action cliquables',
+        id: 'm1-text-block',
+        label: 'Placer un bloc Réponse Texte utilisant {{name}} avec au moins 1 suggestion',
         check: (flow) =>
           getAllLeafBlocks(flow).some(
             (b) =>
-              b.type === 'a2ui' &&
-              b.components.actionButtons &&
-              (b.dataSource === 'auto' || b.customButtons.length >= 2),
+              b.type === 'text' &&
+              /\{\{(name|prenom)\}\}/i.test(b.template) &&
+              b.suggestions.length >= 1,
           ),
       },
       {
         id: 'm1-test',
-        label: 'Envoyer un message dans le simulateur de chat',
+        label: 'Tester le bot dans le simulateur de chat',
         check: (_flow, progress) => progress.testedCount >= 1,
       },
     ],
+    starterFlow: structuredClone(STARTER_BOT_FLOW),
     solutionFlow: {
       id: 'mission-1-solution',
-      name: 'Assistant Accueil A2UI',
+      name: 'NovaBot',
       author: 'Exemple corrigé',
       input: {
         id: 'input-1',
         type: 'input',
-        welcomePrompt: 'Envoie un message ou clique sur un bouton ci-dessous.',
-        sampleMessages: ['Bonjour !', 'Que sais-tu faire ?'],
+        welcomePrompt: 'Bienvenue ! Pose ta première question ou clique sur une suggestion.',
+        sampleMessages: ['Bonjour !', 'Qui es-tu ?'],
       },
       rootBlocks: [
         {
-          id: 'a2ui-1',
-          type: 'a2ui',
-          dataSource: 'custom',
-          components: {
-            card: true,
-            carousel: false,
-            gauge: false,
-            actionButtons: true,
-          },
-          customTitle: 'Bienvenue sur mon assistant BotLab',
-          customSubtitle: 'Interface structurée A2UI · Atelier 3ème',
-          customDescription:
-            'Plutôt que d’afficher un long bloc de texte, cet agent assemble une carte lisible et des boutons d’action.',
-          customBadge: 'A2UI v1',
-          customGaugeLabel: 'Indice',
-          customGaugeValue: 90,
-          customButtons: [
-            { label: 'Voir les fonctionnalités', payload: 'Que sais-tu faire ?' },
-            { label: 'Lancer un exemple', payload: 'Montre-moi un exemple' },
-          ],
+          id: 'text-1',
+          type: 'text',
+          mode: 'static',
+          template: 'Bonjour {{name}} ! Je suis NovaBot, ton assistant créé pendant l’atelier.',
+          suggestions: ['Qui es-tu ?', 'Que sais-tu faire ?'],
         },
       ],
       decision: null,
@@ -153,11 +165,11 @@ export const MISSIONS: MissionDefinition[] = [
     subtitle: 'Mission 2 · Aiguillage et seuil de confiance',
     badge: 'Étape 2',
     goal: 'Ajoute le Routeur Décision (gemini-decision-1) avec 2 branches, règle le seuil de confiance pour détecter une phrase ambiguë, puis ouvre « Voir sous le capot ».',
-    hint: 'Ajoute le « Routeur Décision », règle le seuil vers 75 %, envoie « Ça va ? » dans le chat et clique sur « Voir sous le capot » pour lire les scores.',
+    hint: 'Ajoute « + Routeur Décision », règle le seuil vers 75 %, place un bloc Texte dans chaque branche, envoie « Ça va ? » et clique sur « Voir sous le capot ».',
     unlockedSummary: '+ Routeur Décision (0 token sortie) · + Voir sous le capot',
     capabilities: {
       allowedBlockTypes: ['decision', 'text'],
-      a2uiComponents: ['card', 'actionButtons'],
+      a2uiComponents: [],
       allowA2UIDataSourceSwitch: false,
       allowLlmThinkingSwitch: false,
       showUnderTheHood: true,
@@ -183,6 +195,19 @@ export const MISSIONS: MissionDefinition[] = [
         check: (_flow, progress) => progress.openedUnderTheHood,
       },
     ],
+    starterFlow: {
+      id: 'mission-2-starter',
+      name: 'Bot Routeur',
+      author: 'Élève',
+      input: {
+        id: 'input-1',
+        type: 'input',
+        welcomePrompt: 'Teste une question précise ou une phrase ambiguë (« Ça va ? »).',
+        sampleMessages: ['Il pleut à Brest ?', 'Parle-moi de Stranger Things', 'Ça va ?'],
+      },
+      rootBlocks: [],
+      decision: null,
+    },
     solutionFlow: {
       id: 'mission-2-solution',
       name: 'Bot Routeur de Décision',
@@ -211,6 +236,7 @@ export const MISSIONS: MissionDefinition[] = [
                 type: 'text',
                 mode: 'static',
                 template: 'Demande orientée vers la branche Météo. Étape suivante : connecter l’API Open-Meteo.',
+                suggestions: ['Parle-moi de Stranger Things', 'Ça va ?'],
               },
             ],
           },
@@ -224,6 +250,7 @@ export const MISSIONS: MissionDefinition[] = [
                 type: 'text',
                 mode: 'static',
                 template: 'Demande orientée vers la branche Séries TV. Étape suivante : connecter l’API TVMaze.',
+                suggestions: ['Il pleut à Brest ?', 'Ça va ?'],
               },
             ],
           },
@@ -237,11 +264,11 @@ export const MISSIONS: MissionDefinition[] = [
     subtitle: 'Mission 3 · Données vérifiées en direct',
     badge: 'Étape 3',
     goal: 'Branche une API publique réelle (Météo, Séries TV, Pokémon ou Nutrition) dans une branche et exécute une vraie requête.',
-    hint: 'Sélectionne une branche du Routeur, clique sur « + Appel API », choisis un service (ex. Météo ou Pokémon) puis ajoute un bloc « Texte » (mode Résultat de l’API).',
+    hint: 'Sélectionne une branche du Routeur, clique sur « + Appel API », choisis un service (ex. Météo ou Pokémon) puis ajoute un bloc « Réponse Texte » (mode Résultat de l’API).',
     unlockedSummary: '+ Appel API (Météo, Séries, Pokémon, Nutrition)',
     capabilities: {
       allowedBlockTypes: ['decision', 'api', 'text'],
-      a2uiComponents: ['card', 'actionButtons'],
+      a2uiComponents: [],
       allowA2UIDataSourceSwitch: false,
       allowLlmThinkingSwitch: false,
       showUnderTheHood: true,
@@ -261,6 +288,39 @@ export const MISSIONS: MissionDefinition[] = [
         check: (_flow, progress) => progress.usedRealApi,
       },
     ],
+    starterFlow: {
+      id: 'mission-3-starter',
+      name: 'Bot Connecté API',
+      author: 'Élève',
+      input: {
+        id: 'input-1',
+        type: 'input',
+        welcomePrompt: 'Demande la météo d’une ville ou les statistiques d’un Pokémon.',
+        sampleMessages: ['Il pleut à Brest ?', 'Donne-moi les stats de Pikachu'],
+      },
+      rootBlocks: [],
+      decision: {
+        id: 'decision-1',
+        type: 'decision',
+        confidenceThreshold: 0.72,
+        uncertainMessage:
+          'Je ne sais pas si tu souhaites la météo ou une fiche Pokémon. Peux-tu préciser ?',
+        branches: [
+          {
+            id: 'branch-meteo',
+            name: 'Météo',
+            description: 'Température, pluie, soleil ou vent dans une ville',
+            blocks: [],
+          },
+          {
+            id: 'branch-pokemon',
+            name: 'Pokémon',
+            description: 'Informations, stats, PV, attaque ou types d’un Pokémon',
+            blocks: [],
+          },
+        ],
+      },
+    },
     solutionFlow: {
       id: 'mission-3-solution',
       name: 'Bot Connecté API',
@@ -295,6 +355,7 @@ export const MISSIONS: MissionDefinition[] = [
                 type: 'text',
                 mode: 'generated',
                 template: '',
+                suggestions: ['Quel temps à Lyon ?', 'Donne-moi les stats de Pikachu'],
               },
             ],
           },
@@ -314,6 +375,7 @@ export const MISSIONS: MissionDefinition[] = [
                 type: 'text',
                 mode: 'generated',
                 template: '',
+                suggestions: ['Stats de Dracaufeu', 'Il pleut à Brest ?'],
               },
             ],
           },
@@ -323,12 +385,12 @@ export const MISSIONS: MissionDefinition[] = [
   },
   {
     id: 4,
-    title: 'Interface A2UI + Cerveau LLM',
-    subtitle: 'Mission 4 · Remplacer le pavé de texte',
+    title: 'Cerveau LLM puis Interface A2UI',
+    subtitle: 'Mission 4 · Synthèse IA et composants A2UI',
     badge: 'Étape 4',
-    goal: 'Ajoute un bloc Cerveau LLM pour le commentaire puis remplace la réponse texte par un assemblage A2UI complet (Carte + Jauge ou Carrousel + Boutons).',
-    hint: 'Dans ta branche, ajoute « Cerveau LLM » (choisis un rôle) puis « Interface A2UI » avec au moins 2 composants cochés (ex. Carte + Jauge + Boutons).',
-    unlockedSummary: '+ Cerveau LLM (gemini-3.5-flash-lite) · + Catalogue A2UI complet',
+    goal: 'Ajoute d’abord un bloc Cerveau LLM pour rédiger un court commentaire, puis découvre A2UI en remplaçant le texte brut par des composants visuels (Carte + Jauge ou Carrousel + Boutons).',
+    hint: 'Dans ta branche API, ajoute « + Cerveau LLM » (choisis un rôle), puis ajoute « + Interface A2UI » avec au moins 2 composants cochés.',
+    unlockedSummary: '+ Cerveau LLM (gemini-3.5-flash-lite) · + Interface A2UI complète',
     capabilities: {
       allowedBlockTypes: ['decision', 'api', 'llm', 'a2ui', 'text'],
       a2uiComponents: ['card', 'carousel', 'gauge', 'actionButtons'],
@@ -347,7 +409,7 @@ export const MISSIONS: MissionDefinition[] = [
       },
       {
         id: 'm4-a2ui-rich',
-        label: 'Assembler au moins 2 composants A2UI (ex. Carte + Jauge)',
+        label: 'Remplacer le texte brut par une Interface A2UI (au moins 2 composants)',
         check: (flow) =>
           getAllLeafBlocks(flow).some(
             (b) =>
@@ -367,6 +429,53 @@ export const MISSIONS: MissionDefinition[] = [
           (progress.lastExecution?.a2ui !== null && progress.usedRealApi),
       },
     ],
+    starterFlow: {
+      id: 'mission-4-starter',
+      name: 'Agent Séries & Pokémon',
+      author: 'Élève',
+      input: {
+        id: 'input-1',
+        type: 'input',
+        welcomePrompt: 'Ajoute un Cerveau LLM puis une Interface A2UI dans une branche.',
+        sampleMessages: ['Parle-moi de Stranger Things', 'Stats de Dracaufeu'],
+      },
+      rootBlocks: [],
+      decision: {
+        id: 'decision-1',
+        type: 'decision',
+        confidenceThreshold: 0.72,
+        uncertainMessage:
+          'Je traite les demandes sur les séries TV et les Pokémon. Laquelle veux-tu tester ?',
+        branches: [
+          {
+            id: 'branch-tv',
+            name: 'Séries TV',
+            description: 'Recherche de séries TV, notes, résumés et affiches',
+            blocks: [
+              {
+                id: 'api-tv',
+                type: 'api',
+                provider: 'tv',
+                fallbackParam: 'Stranger Things',
+              },
+            ],
+          },
+          {
+            id: 'branch-poke',
+            name: 'Pokémon',
+            description: 'Stats, types et fiche d’un Pokémon',
+            blocks: [
+              {
+                id: 'api-poke',
+                type: 'api',
+                provider: 'pokemon',
+                fallbackParam: 'Pikachu',
+              },
+            ],
+          },
+        ],
+      },
+    },
     solutionFlow: {
       id: 'mission-4-solution',
       name: 'Agent Séries & Pokémon A2UI',
@@ -506,6 +615,19 @@ export const MISSIONS: MissionDefinition[] = [
           ),
       },
     ],
+    starterFlow: {
+      id: 'mission-5-starter',
+      name: 'Mon Projet Architecte',
+      author: 'Élève',
+      input: {
+        id: 'input-1',
+        type: 'input',
+        welcomePrompt: 'Construis ton agent complet à partir de zéro.',
+        sampleMessages: ['Quel temps fait-il à Paris ?', 'Montre-moi Dracaufeu'],
+      },
+      rootBlocks: [],
+      decision: null,
+    },
     solutionFlow: {
       id: 'mission-5-solution',
       name: 'Agent Multi-Services',
@@ -645,28 +767,3 @@ export const MISSIONS: MissionDefinition[] = [
     },
   },
 ];
-
-/**
- * Bot de départ minimal pour démarrer la Mission 1 sur un espace épuré.
- */
-export const STARTER_BOT_FLOW: BotFlow = {
-  id: 'starter-bot',
-  name: 'Mon BotLab',
-  author: 'Élève',
-  input: {
-    id: 'input-1',
-    type: 'input',
-    welcomePrompt: 'Envoie un message ci-dessous pour tester ton agent.',
-    sampleMessages: ['Bonjour !', 'Que sais-tu faire ?'],
-  },
-  rootBlocks: [
-    {
-      id: 'text-start',
-      type: 'text',
-      mode: 'static',
-      template:
-        'Bonjour {{prenom}} ! Je réponds pour l’instant en texte brut. Ajoute un bloc « Interface A2UI » pour créer une carte et des boutons.',
-    },
-  ],
-  decision: null,
-};

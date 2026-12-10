@@ -9,6 +9,7 @@ import {
   Circle,
   Download,
   Lightbulb,
+  RotateCcw,
   Trophy,
 } from 'lucide-react';
 
@@ -19,6 +20,7 @@ interface MissionsPanelProps {
   collapsed: boolean;
   onSelectMission: (missionId: number) => void;
   onToggleCollapse: () => void;
+  onResetMission: (missionId: number) => void;
   onLoadSolution: (solution: BotFlow, missionId: number) => void;
 }
 
@@ -29,6 +31,7 @@ export function MissionsPanel({
   collapsed,
   onSelectMission,
   onToggleCollapse,
+  onResetMission,
   onLoadSolution,
 }: MissionsPanelProps) {
   const missionStatuses = MISSIONS.map((mission) => {
@@ -214,16 +217,27 @@ export function MissionsPanel({
                     </button>
                   )}
 
-                  {/* Bouton Charger l'exemple corrigé */}
-                  <button
-                    id={`btn-load-mission-${mission.id}`}
-                    type="button"
-                    onClick={() => onLoadSolution(mission.solutionFlow, mission.id)}
-                    className="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Charger l’exemple corrigé</span>
-                  </button>
+                  {/* Boutons Recommencer l'étape + Charger l'exemple corrigé */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      id={`btn-reset-mission-${mission.id}`}
+                      type="button"
+                      onClick={() => onResetMission(mission.id)}
+                      className="py-2 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Recommencer</span>
+                    </button>
+                    <button
+                      id={`btn-load-mission-${mission.id}`}
+                      type="button"
+                      onClick={() => onLoadSolution(mission.solutionFlow, mission.id)}
+                      className="py-2 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Corrigé</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

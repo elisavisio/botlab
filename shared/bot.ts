@@ -86,7 +86,8 @@ export const TextBlockSchema = z.object({
   id: z.string().min(1),
   type: z.literal('text'),
   mode: z.enum(['static', 'generated']).default('static'),
-  template: z.string().max(500).default('Bonjour {{prenom}} ! Comment puis-je t’aider ?'),
+  template: z.string().max(500).default('Bonjour {{name}} ! Comment puis-je t’aider ?'),
+  suggestions: z.array(z.string().trim().min(1).max(80)).max(4).default([]),
 });
 
 export const A2UIButtonDraftSchema = z.object({
@@ -258,6 +259,7 @@ export type ArchitectureMetrics = z.infer<typeof ArchitectureMetricsSchema>;
  */
 export const BotExecutionResultSchema = z.object({
   replyText: z.string().optional(),
+  replySuggestions: z.array(z.string()).optional(),
   a2ui: A2UIPayloadSchema.nullable(),
   a2uiValidated: z.boolean(),
   traversedBlockIds: z.array(z.string()),

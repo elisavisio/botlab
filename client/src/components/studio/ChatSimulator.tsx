@@ -118,9 +118,27 @@ export function ChatSimulator({
                     onAction={(payload) => onSendMessage(payload, true)}
                   />
                 ) : (
-                  <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
-                    {msg.execution?.replyText || msg.text}
-                  </p>
+                  <div className="space-y-2.5">
+                    <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
+                      {msg.execution?.replyText || msg.text}
+                    </p>
+                    {msg.execution?.replySuggestions &&
+                      msg.execution.replySuggestions.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {msg.execution.replySuggestions.map((suggestion, idx) => (
+                            <button
+                              key={`${suggestion}-${idx}`}
+                              type="button"
+                              disabled={loading}
+                              onClick={() => onSendMessage(suggestion, false)}
+                              className="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-800 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              {suggestion}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                  </div>
                 )}
 
                 {/* Barre d'action Sous le capot (activée à partir de la Mission 2) */}
