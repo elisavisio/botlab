@@ -136,7 +136,9 @@ export const MISSIONS: MissionDefinition[] = [
       {
         id: 'm1-test',
         label: 'Tester le bot dans le simulateur de chat',
-        check: (_flow, progress) => progress.testedCount >= 1,
+        check: (flow, progress) =>
+          getAllLeafBlocks(flow).some((b) => b.type === 'text') &&
+          progress.testedCount >= 1,
       },
     ],
     starterFlow: structuredClone(STARTER_BOT_FLOW),
@@ -190,12 +192,14 @@ export const MISSIONS: MissionDefinition[] = [
       {
         id: 'm2-uncertain',
         label: 'Tester une phrase ambiguë qui déclenche la voie « Pas sûr »',
-        check: (_flow, progress) => progress.triggeredUncertainBranch,
+        check: (flow, progress) =>
+          flow.decision !== null && progress.triggeredUncertainBranch,
       },
       {
         id: 'm2-hood',
         label: 'Ouvrir « Voir sous le capot » pour observer les probabilités',
-        check: (_flow, progress) => progress.openedUnderTheHood,
+        check: (flow, progress) =>
+          flow.decision !== null && progress.openedUnderTheHood,
       },
     ],
     starterFlow: {
@@ -288,7 +292,9 @@ export const MISSIONS: MissionDefinition[] = [
       {
         id: 'm3-api-test',
         label: 'Tester une requête réelle qui interroge l’API',
-        check: (_flow, progress) => progress.usedRealApi,
+        check: (flow, progress) =>
+          getAllLeafBlocks(flow).some((b) => b.type === 'api') &&
+          progress.usedRealApi,
       },
     ],
     starterFlow: {
@@ -427,9 +433,10 @@ export const MISSIONS: MissionDefinition[] = [
       {
         id: 'm4-click-button',
         label: 'Tester l’affichage A2UI et cliquer sur un bouton d’action',
-        check: (_flow, progress) =>
-          progress.clickedA2UIButton ||
-          (progress.lastExecution?.a2ui !== null && progress.usedRealApi),
+        check: (flow, progress) =>
+          getAllLeafBlocks(flow).some((b) => b.type === 'a2ui') &&
+          (progress.clickedA2UIButton ||
+            (progress.lastExecution?.a2ui !== null && progress.usedRealApi)),
       },
     ],
     starterFlow: {

@@ -181,7 +181,32 @@ export function StudioMode({
 
   const handleInspectExecution = (exec: BotExecutionResult) => {
     setInspectedExecution(exec);
-    setFlags((prev) => ({ ...prev, openedUnderTheHood: true }));
+    setFlags((prev) => ({
+      ...prev,
+      openedUnderTheHood: prev.openedUnderTheHood || Boolean(exec.decisionTrace),
+    }));
+  };
+
+  const resetFlagsFromMission = (missionId: number) => {
+    setFlags((prev) => ({
+      ...prev,
+      testedCount: missionId <= 1 ? 0 : prev.testedCount,
+      triggeredUncertainBranch: missionId <= 2 ? false : prev.triggeredUncertainBranch,
+      openedUnderTheHood: missionId <= 2 ? false : prev.openedUnderTheHood,
+      usedRealApi: missionId <= 3 ? false : prev.usedRealApi,
+      clickedA2UIButton: missionId <= 4 ? false : prev.clickedA2UIButton,
+    }));
+  };
+
+  const handleChangeFlow = (next: BotFlow) => {
+    if (flow.decision !== null && next.decision === null) {
+      setFlags((prev) => ({
+        ...prev,
+        triggeredUncertainBranch: false,
+        openedUnderTheHood: false,
+      }));
+    }
+    setFlow(next);
   };
 
   const handleResetMission = (missionId: number) => {
@@ -195,13 +220,7 @@ export function StudioMode({
     setMessages([]);
     setLastExecution(null);
     setInspectedExecution(null);
-    setFlags((prev) => ({
-      ...prev,
-      testedCount: 0,
-      ...(missionId === 2 ? { triggeredUncertainBranch: false, openedUnderTheHood: false } : {}),
-      ...(missionId === 3 ? { usedRealApi: false } : {}),
-      ...(missionId === 4 ? { clickedA2UIButton: false } : {}),
-    }));
+    resetFlagsFromMission(missionId);
     showToast(`Mission ${missionId} réinitialisée : tu repars à zéro pour cette étape.`);
   };
 
@@ -214,6 +233,7 @@ export function StudioMode({
     setFlow(cloned);
     setLastExecution(null);
     setMessages([]);
+    resetFlagsFromMission(missionId);
     showToast(`Exemple corrigé de la Mission ${missionId} chargé. Teste-le à droite.`);
   };
 
@@ -453,7 +473,7 @@ export function StudioMode({
               ? undefined
               : () => handleResetMission(activeMission.id)
           }
-          onChangeFlow={setFlow}
+          onChangeFlow={handleChangeFlow}
         />
 
         <ChatSimulator
