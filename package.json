@@ -1,6 +1,6 @@
 {
   "name": "botlab",
-  "version": "1.1.8",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "BotLab — Atelier pédagogique interactif pour créer des agents IA modernes (Collège 3ème)",

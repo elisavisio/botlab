@@ -7,6 +7,7 @@ const KEYS = {
   presenterPin: 'botlab.presenterPin',
   sessionId: 'botlab.sessionId',
   botFlow: 'botlab.botFlow',
+  freeBotFlow: 'botlab.freeBotFlow',
   missionFlags: 'botlab.missionFlags',
 } as const;
 
@@ -112,6 +113,42 @@ export function loadBotFlow(): BotFlow {
 export function saveBotFlow(flow: BotFlow): void {
   try {
     localStorage.setItem(KEYS.botFlow, JSON.stringify(flow));
+  } catch {
+    // ignore
+  }
+}
+
+export function createFreeStarterFlow(author = 'Élève'): BotFlow {
+  return {
+    id: `free-bot-${Date.now()}`,
+    name: 'Mon Bot Perso',
+    author,
+    input: {
+      id: 'input-1',
+      type: 'input',
+      welcomePrompt: 'Pose-moi une question pour tester mon bot !',
+      sampleMessages: ['Bonjour !'],
+    },
+    rootBlocks: [],
+    decision: null,
+  };
+}
+
+export function loadFreeBotFlow(author = 'Élève'): BotFlow {
+  try {
+    const raw = localStorage.getItem(KEYS.freeBotFlow);
+    if (!raw) return createFreeStarterFlow(author);
+    const parsed = BotFlowSchema.safeParse(JSON.parse(raw));
+    if (parsed.success) return { ...parsed.data, author: author || parsed.data.author };
+    return createFreeStarterFlow(author);
+  } catch {
+    return createFreeStarterFlow(author);
+  }
+}
+
+export function saveFreeBotFlow(flow: BotFlow): void {
+  try {
+    localStorage.setItem(KEYS.freeBotFlow, JSON.stringify(flow));
   } catch {
     // ignore
   }

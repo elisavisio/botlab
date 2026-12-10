@@ -22,6 +22,7 @@ import {
   Sparkles,
   Star,
   Users,
+  Wand2,
 } from 'lucide-react';
 import {
   executeBot,
@@ -29,15 +30,19 @@ import {
   type ServerConfig,
 } from '../../lib/api';
 import {
+  createFreeStarterFlow,
   loadBotFlow,
+  loadFreeBotFlow,
   loadMissionFlags,
   saveBotFlow,
+  saveFreeBotFlow,
   saveMissionFlags,
   type StoredMissionFlags,
 } from '../../lib/storage';
 import { ArchitectScoreCard } from './ArchitectScoreCard';
 import { BlockCanvas } from './BlockCanvas';
 import { ChatSimulator, type ChatMessage } from './ChatSimulator';
+import { FreeModePanel } from './FreeModePanel';
 import { MissionsPanel } from './MissionsPanel';
 import { UnderTheHoodDrawer } from './UnderTheHoodDrawer';
 
@@ -64,11 +69,14 @@ export function StudioMode({
   const isPresenterDemo = Boolean(presenterContext);
   const inspectedSubmission = presenterContext?.inspectedSubmission ?? null;
 
+  const [studioMode, setStudioMode] = useState<'missions' | 'free'>('missions');
+  const isFreeMode = !isPresenterDemo && studioMode === 'free';
+
   const [activeMissionId, setActiveMissionId] = useState<number>(
     isPresenterDemo ? 5 : 1,
   );
 
-  const [flow, setFlow] = useState<BotFlow>(() => {
+  const [missionFlow, setMissionFlow] = useState<BotFlow>(() => {
     if (inspectedSubmission) {
       return structuredClone(inspectedSubmission.flow);
     }
@@ -76,10 +84,23 @@ export function StudioMode({
     return { ...loaded, author: studentName || loaded.author };
   });
 
+  const [freeFlow, setFreeFlow] = useState<BotFlow>(() =>
+    loadFreeBotFlow(studentName || 'Élève'),
+  );
+
+  const flow = isFreeMode ? freeFlow : missionFlow;
+  const setFlow = (next: BotFlow) => {
+    if (isFreeMode) {
+      setFreeFlow(next);
+    } else {
+      setMissionFlow(next);
+    }
+  };
+
   // Met à jour le canvas si l'animateur ouvre un autre bot depuis la galerie
   useEffect(() => {
     if (inspectedSubmission) {
-      setFlow(structuredClone(inspectedSubmission.flow));
+      setMissionFlow(structuredClone(inspectedSubmission.flow));
       setMessages([]);
       setLastExecution(null);
       setActiveMissionId(5);
@@ -105,9 +126,15 @@ export function StudioMode({
   // Ne persiste pas dans le localStorage élève quand l'animateur crash-teste un bot soumis
   useEffect(() => {
     if (!inspectedSubmission) {
-      saveBotFlow(flow);
+      saveBotFlow(missionFlow);
     }
-  }, [flow, inspectedSubmission]);
+  }, [missionFlow, inspectedSubmission]);
+
+  useEffect(() => {
+    if (!isPresenterDemo) {
+      saveFreeBotFlow(freeFlow);
+    }
+  }, [freeFlow, isPresenterDemo]);
 
   useEffect(() => {
     if (!isPresenterDemo) {
@@ -157,15 +184,17 @@ export function StudioMode({
         ]);
       }
 
-      setFlags((prev) => ({
-        ...prev,
-        testedCount: hasReply ? prev.testedCount + 1 : prev.testedCount,
-        triggeredUncertainBranch:
-          prev.triggeredUncertainBranch ||
-          Boolean(result.decisionTrace?.isUncertain),
-        usedRealApi: prev.usedRealApi || Boolean(result.apiTrace),
-        clickedA2UIButton: prev.clickedA2UIButton || fromA2UIButton,
-      }));
+      if (!isFreeMode) {
+        setFlags((prev) => ({
+          ...prev,
+          testedCount: hasReply ? prev.testedCount + 1 : prev.testedCount,
+          triggeredUncertainBranch:
+            prev.triggeredUncertainBranch ||
+            Boolean(result.decisionTrace?.isUncertain),
+          usedRealApi: prev.usedRealApi || Boolean(result.apiTrace),
+          clickedA2UIButton: prev.clickedA2UIButton || fromA2UIButton,
+        }));
+      }
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -185,10 +214,12 @@ export function StudioMode({
 
   const handleInspectExecution = (exec: BotExecutionResult) => {
     setInspectedExecution(exec);
-    setFlags((prev) => ({
-      ...prev,
-      openedUnderTheHood: prev.openedUnderTheHood || Boolean(exec.decisionTrace),
-    }));
+    if (!isFreeMode) {
+      setFlags((prev) => ({
+        ...prev,
+        openedUnderTheHood: prev.openedUnderTheHood || Boolean(exec.decisionTrace),
+      }));
+    }
   };
 
   const resetFlagsForMissionOnly = (missionId: number) => {
@@ -207,7 +238,7 @@ export function StudioMode({
   };
 
   const handleChangeFlow = (next: BotFlow) => {
-    if (flow.decision !== null && next.decision === null) {
+    if (!isFreeMode && flow.decision !== null && next.decision === null) {
       setFlags((prev) => ({
         ...prev,
         triggeredUncertainBranch: false,
@@ -311,6 +342,39 @@ export function StudioMode({
     showToast(`Exemple corrigé de la Mission ${missionId} chargé. Teste-le à droite.`);
   };
 
+  const handleSwitchStudioMode = (mode: 'missions' | 'free') => {
+    if (mode === studioMode) return;
+    setStudioMode(mode);
+    setMessages([]);
+    setLastExecution(null);
+    setInspectedExecution(null);
+    showToast(
+      mode === 'free'
+        ? 'Mode libre activé : toutes les briques sont débloquées !'
+        : 'Retour au parcours guidé (5 missions).',
+    );
+  };
+
+  const handleResetFreeBot = () => {
+    setFreeFlow(createFreeStarterFlow(studentName || 'Élève'));
+    setMessages([]);
+    setLastExecution(null);
+    setInspectedExecution(null);
+    showToast('Nouveau bot vierge prêt en Mode libre (tes missions sont conservées).');
+  };
+
+  const handleCopyMissionBotToFree = () => {
+    setFreeFlow({
+      ...structuredClone(missionFlow),
+      id: `free-bot-${Date.now()}`,
+      author: studentName || missionFlow.author || 'Élève',
+    });
+    setMessages([]);
+    setLastExecution(null);
+    setInspectedExecution(null);
+    showToast('Bot des missions copié en Mode libre : tu peux le personnaliser sans limite !');
+  };
+
   const handleExportJson = () => {
     const blob = new Blob([JSON.stringify(flow, null, 2)], {
       type: 'application/json',
@@ -379,7 +443,7 @@ export function StudioMode({
   );
 
   useEffect(() => {
-    if (isPresenterDemo || !isActiveMissionComplete) return;
+    if (isPresenterDemo || isFreeMode || !isActiveMissionComplete) return;
     setFlags((prev) => {
       if (prev.completedMissionIds.includes(activeMissionId)) return prev;
       return {
@@ -387,12 +451,13 @@ export function StudioMode({
         completedMissionIds: [...prev.completedMissionIds, activeMissionId],
       };
     });
-  }, [activeMissionId, isActiveMissionComplete, isPresenterDemo]);
-  // En mode démo/crash-test animateur, tous les outils restent actifs ;
-  // en mode élève, seuls les éléments requis pour la mission active sont activés.
-  const capabilities = isPresenterDemo
-    ? FULL_CAPABILITIES
-    : activeMission.capabilities;
+  }, [activeMissionId, isActiveMissionComplete, isFreeMode, isPresenterDemo]);
+  // En mode démo animateur ou en Mode libre, tous les outils sont actifs ;
+  // en mode Parcours guidé, seuls les éléments requis pour la mission active sont activés.
+  const capabilities =
+    isPresenterDemo || isFreeMode
+      ? FULL_CAPABILITIES
+      : activeMission.capabilities;
 
   const architectScore = computeArchitectScore(flow);
   const showDemoBadge =
@@ -453,9 +518,33 @@ export function StudioMode({
                 {isPresenterDemo ? 'Animateur' : studentName || 'Élève'}
               </span>
               {!isPresenterDemo && (
-                <span className="hidden md:inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                  Mission {activeMission.id}/5 · {activeMission.title}
-                </span>
+                <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+                  <button
+                    id="btn-mode-missions"
+                    type="button"
+                    onClick={() => handleSwitchStudioMode('missions')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                      !isFreeMode
+                        ? 'bg-white text-blue-700 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Parcours ({activeMission.id}/5)
+                  </button>
+                  <button
+                    id="btn-mode-free"
+                    type="button"
+                    onClick={() => handleSwitchStudioMode('free')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                      isFreeMode
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    <span>Mode libre</span>
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -533,19 +622,37 @@ export function StudioMode({
         </div>
       )}
 
-      {/* Interface 3 colonnes : Missions | Canvas visuel filtré | Simulateur de Chat */}
+      {/* Interface 3 colonnes : Missions ou Mode libre | Canvas visuel | Simulateur de Chat */}
       <main className="flex-1 flex min-h-0 overflow-hidden">
-        <MissionsPanel
-          flow={flow}
-          progress={progressSnapshot}
-          completedMissionIds={flags.completedMissionIds}
-          activeMissionId={activeMissionId}
-          collapsed={missionsCollapsed}
-          onSelectMission={setActiveMissionId}
-          onToggleCollapse={() => setMissionsCollapsed((v) => !v)}
-          onResetMission={handleResetMission}
-          onLoadSolution={handleLoadSolution}
-        />
+        {isFreeMode ? (
+          <FreeModePanel
+            score={architectScore}
+            collapsed={missionsCollapsed}
+            sharing={sharing}
+            onToggleCollapse={() => setMissionsCollapsed((v) => !v)}
+            onBackToMissions={() => handleSwitchStudioMode('missions')}
+            onResetFreeBot={handleResetFreeBot}
+            onCopyFromMissions={handleCopyMissionBotToFree}
+            onExportJson={handleExportJson}
+            onImportJson={handleImportJson}
+            onShareToBoard={() => void handleShareToBoard()}
+          />
+        ) : (
+          <MissionsPanel
+            flow={flow}
+            progress={progressSnapshot}
+            completedMissionIds={flags.completedMissionIds}
+            activeMissionId={activeMissionId}
+            collapsed={missionsCollapsed}
+            onSelectMission={setActiveMissionId}
+            onToggleCollapse={() => setMissionsCollapsed((v) => !v)}
+            onResetMission={handleResetMission}
+            onLoadSolution={handleLoadSolution}
+            onEnterFreeMode={
+              isPresenterDemo ? undefined : () => handleSwitchStudioMode('free')
+            }
+          />
+        )}
 
         <BlockCanvas
           flow={flow}
@@ -556,12 +663,17 @@ export function StudioMode({
           stageBanner={
             isPresenterDemo
               ? 'Mode Animateur · Tous les blocs débloqués'
-              : `Mission ${activeMission.id} · ${activeMission.title}`
+              : isFreeMode
+                ? 'Mode libre · Crée ton propre bot'
+                : `Mission ${activeMission.id} · ${activeMission.title}`
           }
+          resetStageLabel={isFreeMode ? 'Nouveau bot vierge' : undefined}
           onResetStage={
             isPresenterDemo
               ? undefined
-              : () => handleResetMission(activeMission.id)
+              : isFreeMode
+                ? handleResetFreeBot
+                : () => handleResetMission(activeMission.id)
           }
           onChangeFlow={handleChangeFlow}
         />

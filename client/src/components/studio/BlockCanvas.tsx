@@ -28,6 +28,7 @@ interface BlockCanvasProps {
   completedTurns?: number;
   capabilities: MissionCapabilities;
   stageBanner?: string;
+  resetStageLabel?: string;
   onResetStage?: () => void;
   onChangeFlow: (next: BotFlow) => void;
 }
@@ -177,6 +178,7 @@ export function BlockCanvas({
   completedTurns = 0,
   capabilities,
   stageBanner,
+  resetStageLabel,
   onResetStage,
   onChangeFlow,
 }: BlockCanvasProps) {
@@ -497,7 +499,7 @@ export function BlockCanvas({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer transition-colors"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    <span>Recommencer l’étape</span>
+                    <span>{resetStageLabel || 'Recommencer l’étape'}</span>
                   </button>
                 )}
               </div>

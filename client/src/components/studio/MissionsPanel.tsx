@@ -11,6 +11,7 @@ import {
   Lightbulb,
   RotateCcw,
   Trophy,
+  Wand2,
 } from 'lucide-react';
 
 interface MissionsPanelProps {
@@ -23,6 +24,7 @@ interface MissionsPanelProps {
   onToggleCollapse: () => void;
   onResetMission: (missionId: number) => void;
   onLoadSolution: (solution: BotFlow, missionId: number) => void;
+  onEnterFreeMode?: () => void;
 }
 
 export function MissionsPanel({
@@ -35,6 +37,7 @@ export function MissionsPanel({
   onToggleCollapse,
   onResetMission,
   onLoadSolution,
+  onEnterFreeMode,
 }: MissionsPanelProps) {
   const missionStatuses = MISSIONS.map((mission) => {
     const items = mission.checklist.map((item) => ({
@@ -253,6 +256,20 @@ export function MissionsPanel({
           );
         })}
       </div>
+
+      {onEnterFreeMode && (
+        <div className="p-3 border-t border-slate-200 bg-slate-50">
+          <button
+            id="btn-missions-enter-free-mode"
+            type="button"
+            onClick={onEnterFreeMode}
+            className="w-full py-2 px-3 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-800 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <Wand2 className="w-3.5 h-3.5" />
+            <span>Mode libre · Créer mon bot</span>
+          </button>
+        </div>
+      )}
     </aside>
   );
 }
