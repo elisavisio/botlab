@@ -3,6 +3,7 @@ import type { BotExecutionResult, BotFlow } from '@shared/bot';
 import {
   Bot,
   Cpu,
+  QrCode,
   RotateCcw,
   Send,
   Sparkles,
@@ -28,6 +29,7 @@ interface ChatSimulatorProps {
   onSendMessage: (message: string, fromA2UIButton?: boolean) => void;
   onResetChat: () => void;
   onInspectExecution: (execution: BotExecutionResult) => void;
+  onOpenQrShare?: () => void;
 }
 
 export function ChatSimulator({
@@ -39,6 +41,7 @@ export function ChatSimulator({
   onSendMessage,
   onResetChat,
   onInspectExecution,
+  onOpenQrShare,
 }: ChatSimulatorProps) {
   const [draft, setDraft] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -79,14 +82,28 @@ export function ChatSimulator({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onResetChat}
-          title="Effacer la conversation (repart à l’accueil)"
-          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-        >
-          <RotateCcw className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {onOpenQrShare && (
+            <button
+              id="btn-chat-qr-mobile"
+              type="button"
+              onClick={onOpenQrShare}
+              title="Scanner sur smartphone (QR Code)"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-bold cursor-pointer transition-colors"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span>QR</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onResetChat}
+            title="Effacer la conversation (repart à l’accueil)"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Statut de conversation (visible quand un bloc Accueil précède le Routeur) */}

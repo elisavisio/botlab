@@ -588,18 +588,16 @@ export function StudioMode({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {(isFreeMode || isPresenterDemo || capabilities.showShareButton) && (
-            <button
-              id="btn-header-qr-mobile"
-              type="button"
-              onClick={() => void handleOpenQrShare()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-extrabold cursor-pointer transition-colors"
-              title="Partager ce bot par QR Code pour y jouer sur mobile"
-            >
-              <QrCode className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">QR Mobile</span>
-            </button>
-          )}
+          <button
+            id="btn-header-qr-mobile"
+            type="button"
+            onClick={() => void handleOpenQrShare()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-extrabold cursor-pointer transition-colors"
+            title="Afficher le QR Code pour ouvrir ce bot sur smartphone"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span>QR Mobile</span>
+          </button>
 
           {capabilities.showArchitectScore && (
             <button
@@ -735,6 +733,7 @@ export function StudioMode({
             setLastExecution(null);
           }}
           onInspectExecution={handleInspectExecution}
+          onOpenQrShare={() => void handleOpenQrShare()}
         />
       </main>
 
