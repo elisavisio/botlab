@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Plus,
   RotateCcw,
+  SlidersHorizontal,
   Trash2,
   UserCheck,
 } from 'lucide-react';
@@ -409,6 +410,30 @@ export function BlockCanvas({
 
   const activeBranch = flow.decision?.branches.find((b) => b.id === activeBranchTab);
 
+  const isSameSelection = (a: SelectedBlockRef | null, b: SelectedBlockRef) => {
+    if (!a || a.kind !== b.kind) return false;
+    if (a.kind === 'rootLeaf' && b.kind === 'rootLeaf') return a.blockId === b.blockId;
+    if (a.kind === 'branchLeaf' && b.kind === 'branchLeaf') {
+      return a.branchId === b.branchId && a.blockId === b.blockId;
+    }
+    return true;
+  };
+
+  const toggleSelect = (target: SelectedBlockRef) => {
+    setSelected((prev) => (isSameSelection(prev, target) ? null : target));
+  };
+
+  const handleSelectBranchTab = (tabId: string) => {
+    setActiveBranchTab(tabId);
+    // Referme le panneau Seuil & Branches (ou un bloc d'une autre branche) pour concentrer la vue sur la voie choisie
+    setSelected((prev) => {
+      if (!prev) return null;
+      if (prev.kind === 'decision') return null;
+      if (prev.kind === 'branchLeaf' && prev.branchId !== tabId) return null;
+      return prev;
+    });
+  };
+
   const renderInlineInspector = () => (
     <div className="pl-3 ml-2 border-l-2 border-blue-300">
       <BlockInspector
@@ -449,13 +474,13 @@ export function BlockCanvas({
           {/* 1. Bloc Entrée Utilisateur */}
           <div className="space-y-2">
             <div
-              onClick={() => setSelected({ kind: 'input' })}
+              onClick={() => toggleSelect({ kind: 'input' })}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  setSelected({ kind: 'input' });
+                  toggleSelect({ kind: 'input' });
                 }
               }}
               className={`rounded-xl border border-blue-200 bg-white p-3.5 cursor-pointer transition-all ${
@@ -499,7 +524,7 @@ export function BlockCanvas({
                 {renderLeafCard(
                   block,
                   isSelected,
-                  () => setSelected({ kind: 'rootLeaf', blockId: block.id }),
+                  () => toggleSelect({ kind: 'rootLeaf', blockId: block.id }),
                   () => removeRootLeaf(block.id),
                 )}
                 {isSelected && renderInlineInspector()}
@@ -530,13 +555,13 @@ export function BlockCanvas({
               </div>
 
               <div
-                onClick={() => setSelected({ kind: 'decision' })}
+                onClick={() => toggleSelect({ kind: 'decision' })}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    setSelected({ kind: 'decision' });
+                    toggleSelect({ kind: 'decision' });
                   }
                 }}
                 className={`rounded-2xl border-2 border-amber-300 bg-amber-50/60 p-3.5 cursor-pointer transition-all ${
@@ -564,9 +589,24 @@ export function BlockCanvas({
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-white text-amber-800 border border-amber-200">
+                    <span className="hidden sm:inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-white text-amber-800 border border-amber-200">
                       0 token sortie
                     </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSelect({ kind: 'decision' });
+                      }}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                        selected?.kind === 'decision'
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-white text-amber-900 border border-amber-200 hover:bg-amber-100'
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3 h-3" />
+                      <span>Réglages</span>
+                    </button>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -593,7 +633,7 @@ export function BlockCanvas({
                       <button
                         key={br.id}
                         type="button"
-                        onClick={() => setActiveBranchTab(br.id)}
+                        onClick={() => handleSelectBranchTab(br.id)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                           isTab
                             ? 'bg-slate-900 text-white shadow-xs'
@@ -613,7 +653,7 @@ export function BlockCanvas({
 
                   <button
                     type="button"
-                    onClick={() => setActiveBranchTab('__uncertain__')}
+                    onClick={() => handleSelectBranchTab('__uncertain__')}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                       activeBranchTab === '__uncertain__'
                         ? 'bg-amber-600 text-white shadow-xs'
@@ -634,27 +674,49 @@ export function BlockCanvas({
               {/* Contenu de la branche sélectionnée */}
               <div className="pl-4 sm:pl-6 border-l-2 border-amber-300 ml-5 space-y-2.5">
                 {activeBranchTab === '__uncertain__' ? (
-                  <div
-                    onClick={() => setSelected({ kind: 'decision' })}
-                    className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 space-y-1.5 cursor-pointer"
-                  >
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-900">
-                      <AlertTriangle className="w-4 h-4 text-amber-600" />
-                      <span>Voie de sécurité anti-hallucination</span>
+                  <div className="rounded-xl border border-amber-300 bg-white p-3.5 space-y-2 shadow-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-900">
+                        <AlertTriangle className="w-4 h-4 text-amber-600" />
+                        <span>Voie de sécurité « Pas sûr »</span>
+                      </div>
+                      <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                        Confiance &lt; {Math.round(flow.decision.confidenceThreshold * 100)} %
+                      </span>
                     </div>
-                    <p className="text-xs text-amber-900/90">
-                      Déclenchée sous{' '}
-                      <strong>{Math.round(flow.decision.confidenceThreshold * 100)} %</strong> de confiance :
-                    </p>
-                    <div className="rounded-lg bg-white border border-amber-200 px-3 py-2 text-xs text-slate-700 italic">
-                      « {flow.decision.uncertainMessage} »
-                    </div>
+                    <label
+                      htmlFor="uncertain-branch-message"
+                      className="block text-[11px] font-semibold text-slate-600"
+                    >
+                      Message envoyé pour demander une précision (au lieu d’inventer) :
+                    </label>
+                    <textarea
+                      id="uncertain-branch-message"
+                      rows={2}
+                      value={flow.decision.uncertainMessage}
+                      onChange={(e) =>
+                        onChangeFlow({
+                          ...flow,
+                          decision: flow.decision
+                            ? {
+                                ...flow.decision,
+                                uncertainMessage: e.target.value,
+                              }
+                            : null,
+                        })
+                      }
+                      maxLength={240}
+                      placeholder="Ex. Peux-tu préciser ta question ?"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-amber-500"
+                    />
                   </div>
                 ) : activeBranch ? (
                   <>
-                    <div className="text-[11px] font-semibold text-slate-500">
-                      Branche <strong className="text-slate-800">{activeBranch.name}</strong> — {activeBranch.description}
-                    </div>
+                    {selected?.kind !== 'decision' && (
+                      <div className="text-[11px] font-semibold text-slate-500">
+                        Branche <strong className="text-slate-800">{activeBranch.name}</strong> — {activeBranch.description}
+                      </div>
+                    )}
 
                     {activeBranch.blocks.map((block) => {
                       const isSelected =
@@ -667,7 +729,7 @@ export function BlockCanvas({
                             block,
                             isSelected,
                             () =>
-                              setSelected({
+                              toggleSelect({
                                 kind: 'branchLeaf',
                                 branchId: activeBranch.id,
                                 blockId: block.id,
