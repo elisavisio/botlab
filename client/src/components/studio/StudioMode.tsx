@@ -134,18 +134,28 @@ export function StudioMode({
         studentName: inspectedSubmission?.author || studentName || 'Élève',
       });
       setLastExecution(result);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `b-${Date.now()}`,
-          role: 'bot',
-          execution: result,
-        },
-      ]);
+
+      const hasReply = Boolean(
+        result.a2ui ||
+          (result.replyMessages && result.replyMessages.length > 0) ||
+          (result.replyText && result.replyText.trim().length > 0) ||
+          (result.replySuggestions && result.replySuggestions.length > 0),
+      );
+
+      if (hasReply) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `b-${Date.now()}`,
+            role: 'bot',
+            execution: result,
+          },
+        ]);
+      }
 
       setFlags((prev) => ({
         ...prev,
-        testedCount: prev.testedCount + 1,
+        testedCount: hasReply ? prev.testedCount + 1 : prev.testedCount,
         triggeredUncertainBranch:
           prev.triggeredUncertainBranch ||
           Boolean(result.decisionTrace?.isUncertain),

@@ -614,34 +614,36 @@ export async function executeBotFlow(params: {
         });
       } else if (block.type === 'text') {
         const t0 = Date.now();
-        let resolvedText: string;
-        if (block.mode === 'static' && block.template.trim().length > 0) {
-          resolvedText = block.template.replace(
-            /\{\{(name|prenom)\}\}/gi,
-            studentName || 'Élève',
-          );
+        let resolvedText = '';
+        if (block.mode === 'static') {
+          resolvedText = block.template
+            .trim()
+            .replace(/\{\{(name|prenom)\}\}/gi, studentName || 'Élève');
         } else {
-          resolvedText =
-            ctx.llmText ||
-            ctx.apiData?.summaryText ||
-            `Message bien reçu : « ${message} ».`;
+          resolvedText = ctx.llmText || ctx.apiData?.summaryText || '';
         }
         const cleanSuggestions = (block.suggestions ?? [])
           .map((s) => s.trim())
           .filter(Boolean)
           .slice(0, 4);
 
-        ctx.replyMessages.push({
-          text: resolvedText,
-          suggestions: cleanSuggestions.length > 0 ? cleanSuggestions : undefined,
-        });
+        if (resolvedText.length > 0 || cleanSuggestions.length > 0) {
+          ctx.replyMessages.push({
+            text: resolvedText,
+            suggestions: cleanSuggestions.length > 0 ? cleanSuggestions : undefined,
+          });
 
-        ctx.replyText = ctx.replyMessages.map((m) => m.text).join('\n\n');
-        const allSuggestions = ctx.replyMessages.flatMap(
-          (m) => m.suggestions ?? [],
-        );
-        ctx.replySuggestions =
-          allSuggestions.length > 0 ? allSuggestions.slice(0, 6) : undefined;
+          const nonEmptyTexts = ctx.replyMessages
+            .map((m) => m.text)
+            .filter((t) => t.length > 0);
+          ctx.replyText =
+            nonEmptyTexts.length > 0 ? nonEmptyTexts.join('\n\n') : undefined;
+          const allSuggestions = ctx.replyMessages.flatMap(
+            (m) => m.suggestions ?? [],
+          );
+          ctx.replySuggestions =
+            allSuggestions.length > 0 ? allSuggestions.slice(0, 6) : undefined;
+        }
 
         steps.push({
           blockId: block.id,
@@ -650,11 +652,13 @@ export async function executeBotFlow(params: {
           status: 'ok',
           latencyMs: Math.max(1, Date.now() - t0),
           detail:
-            cleanSuggestions.length > 0
-              ? `${block.mode === 'static' ? 'Texte statique' : 'Texte généré'} · ${cleanSuggestions.length} suggestion(s)`
-              : block.mode === 'static'
-                ? 'Message statique'
-                : 'Synthèse texte',
+            resolvedText.length === 0 && cleanSuggestions.length === 0
+              ? 'Bloc texte vide (aucune sortie)'
+              : cleanSuggestions.length > 0
+                ? `${block.mode === 'static' ? 'Texte statique' : 'Texte généré'} · ${cleanSuggestions.length} suggestion(s)`
+                : block.mode === 'static'
+                  ? 'Message statique'
+                  : 'Synthèse texte',
         });
       } else if (block.type === 'a2ui') {
         const t0 = Date.now();
@@ -771,13 +775,7 @@ export async function executeBotFlow(params: {
     }
   }
 
-  // Si aucun bloc de réponse final n'a produit de sortie
-  if (!ctx.a2ui && !ctx.replyText) {
-    ctx.replyText =
-      ctx.llmText ||
-      ctx.apiData?.summaryText ||
-      'Ton bot a bien parcouru ses blocs, mais il manque un bloc « Réponse Texte » ou « Interface A2UI » à la fin de cette branche !';
-  }
+  // Si aucun bloc de réponse (Texte ou A2UI) n'est câblé ou rempli, le bot reste silencieux.
 
   const totalLatencyMs = Math.max(
     Date.now() - started,

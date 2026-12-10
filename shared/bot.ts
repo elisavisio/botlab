@@ -86,7 +86,7 @@ export const TextBlockSchema = z.object({
   id: z.string().min(1),
   type: z.literal('text'),
   mode: z.enum(['static', 'generated']).default('static'),
-  template: z.string().max(500).default('Bonjour {{name}} ! Comment puis-je t’aider ?'),
+  template: z.string().max(500).default(''),
   suggestions: z.array(z.string().trim().min(1).max(80)).max(4).default([]),
 });
 

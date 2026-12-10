@@ -125,9 +125,11 @@ export function ChatSimulator({
                         key={mIdx}
                         className={mIdx > 0 ? 'pt-2.5 space-y-2' : 'space-y-2'}
                       >
-                        <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
-                          {item.text}
-                        </p>
+                        {item.text && (
+                          <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
+                            {item.text}
+                          </p>
+                        )}
                         {item.suggestions && item.suggestions.length > 0 && (
                           <div className="flex flex-wrap gap-1.5">
                             {item.suggestions.map((suggestion, sIdx) => (
@@ -148,9 +150,11 @@ export function ChatSimulator({
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
-                      {msg.execution?.replyText || msg.text}
-                    </p>
+                    {(msg.execution?.replyText || msg.text) && (
+                      <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
+                        {msg.execution?.replyText || msg.text}
+                      </p>
+                    )}
                     {msg.execution?.replySuggestions &&
                       msg.execution.replySuggestions.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 pt-1">

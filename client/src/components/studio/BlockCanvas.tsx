@@ -55,7 +55,7 @@ function createDefaultLeaf(
         id,
         type: 'text',
         mode: capabilities.allowedBlockTypes.includes('api') ? 'generated' : 'static',
-        template: 'Bonjour {{name}} !',
+        template: '',
         suggestions: [],
       };
     case 'a2ui': {
@@ -115,7 +115,7 @@ function describeLeaf(block: LeafBlock): {
       const sugCount = block.suggestions?.length ?? 0;
       const baseText =
         block.mode === 'static'
-          ? block.template.slice(0, 62) || 'Message statique'
+          ? block.template.trim().slice(0, 62) || 'Texte vide — clique pour écrire ta réponse'
           : 'Résultat texte issu de l’API / LLM';
       return {
         title: 'Réponse Texte',
