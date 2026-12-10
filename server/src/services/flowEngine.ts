@@ -522,6 +522,7 @@ export async function executeBotFlow(params: {
     llmText: string | null;
     replyText: string | undefined;
     replySuggestions: string[] | undefined;
+    replyMessages: Array<{ text: string; suggestions?: string[] }>;
     a2ui: A2UIPayload | null;
     a2uiValidated: boolean;
     selectedBranchId: string | null;
@@ -537,6 +538,7 @@ export async function executeBotFlow(params: {
     llmText: null,
     replyText: undefined,
     replySuggestions: undefined,
+    replyMessages: [],
     a2ui: null,
     a2uiValidated: false,
     selectedBranchId: null,
@@ -612,13 +614,14 @@ export async function executeBotFlow(params: {
         });
       } else if (block.type === 'text') {
         const t0 = Date.now();
+        let resolvedText: string;
         if (block.mode === 'static' && block.template.trim().length > 0) {
-          ctx.replyText = block.template.replace(
+          resolvedText = block.template.replace(
             /\{\{(name|prenom)\}\}/gi,
             studentName || 'Élève',
           );
         } else {
-          ctx.replyText =
+          resolvedText =
             ctx.llmText ||
             ctx.apiData?.summaryText ||
             `Message bien reçu : « ${message} ».`;
@@ -627,8 +630,18 @@ export async function executeBotFlow(params: {
           .map((s) => s.trim())
           .filter(Boolean)
           .slice(0, 4);
+
+        ctx.replyMessages.push({
+          text: resolvedText,
+          suggestions: cleanSuggestions.length > 0 ? cleanSuggestions : undefined,
+        });
+
+        ctx.replyText = ctx.replyMessages.map((m) => m.text).join('\n\n');
+        const allSuggestions = ctx.replyMessages.flatMap(
+          (m) => m.suggestions ?? [],
+        );
         ctx.replySuggestions =
-          cleanSuggestions.length > 0 ? cleanSuggestions : undefined;
+          allSuggestions.length > 0 ? allSuggestions.slice(0, 6) : undefined;
 
         steps.push({
           blockId: block.id,
@@ -788,6 +801,8 @@ export async function executeBotFlow(params: {
   return {
     replyText: ctx.replyText,
     replySuggestions: ctx.replySuggestions,
+    replyMessages:
+      ctx.replyMessages.length > 0 ? ctx.replyMessages : undefined,
     a2ui: ctx.a2ui,
     a2uiValidated: ctx.a2uiValidated,
     traversedBlockIds,

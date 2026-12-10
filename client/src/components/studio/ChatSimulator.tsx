@@ -117,6 +117,35 @@ export function ChatSimulator({
                     payload={msg.execution.a2ui}
                     onAction={(payload) => onSendMessage(payload, true)}
                   />
+                ) : msg.execution?.replyMessages &&
+                  msg.execution.replyMessages.length > 0 ? (
+                  <div className="space-y-2.5 divide-y divide-slate-100">
+                    {msg.execution.replyMessages.map((item, mIdx) => (
+                      <div
+                        key={mIdx}
+                        className={mIdx > 0 ? 'pt-2.5 space-y-2' : 'space-y-2'}
+                      >
+                        <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
+                          {item.text}
+                        </p>
+                        {item.suggestions && item.suggestions.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {item.suggestions.map((suggestion, sIdx) => (
+                              <button
+                                key={`${suggestion}-${sIdx}`}
+                                type="button"
+                                disabled={loading}
+                                onClick={() => onSendMessage(suggestion, false)}
+                                className="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-800 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                {suggestion}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 ) : (
                   <div className="space-y-2.5">
                     <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">

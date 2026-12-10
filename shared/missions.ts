@@ -122,13 +122,16 @@ export const MISSIONS: MissionDefinition[] = [
       {
         id: 'm1-text-block',
         label: 'Placer un bloc Réponse Texte utilisant {{name}} avec au moins 1 suggestion',
-        check: (flow) =>
-          getAllLeafBlocks(flow).some(
-            (b) =>
-              b.type === 'text' &&
-              /\{\{(name|prenom)\}\}/i.test(b.template) &&
-              b.suggestions.length >= 1,
-          ),
+        check: (flow) => {
+          const textBlocks = getAllLeafBlocks(flow).filter((b) => b.type === 'text');
+          const hasNameVar = textBlocks.some((b) =>
+            /\{\{(name|prenom)\}\}/i.test(b.template),
+          );
+          const hasSuggestions = textBlocks.some(
+            (b) => (b.suggestions?.length ?? 0) >= 1,
+          );
+          return hasNameVar && hasSuggestions;
+        },
       },
       {
         id: 'm1-test',

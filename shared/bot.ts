@@ -260,6 +260,14 @@ export type ArchitectureMetrics = z.infer<typeof ArchitectureMetricsSchema>;
 export const BotExecutionResultSchema = z.object({
   replyText: z.string().optional(),
   replySuggestions: z.array(z.string()).optional(),
+  replyMessages: z
+    .array(
+      z.object({
+        text: z.string(),
+        suggestions: z.array(z.string()).optional(),
+      }),
+    )
+    .optional(),
   a2ui: A2UIPayloadSchema.nullable(),
   a2uiValidated: z.boolean(),
   traversedBlockIds: z.array(z.string()),
