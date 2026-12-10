@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { BotExecutionResult } from '@shared/bot';
+import type { MissionCapabilities } from '@shared/missions';
 import {
   Activity,
   AlertTriangle,
@@ -16,20 +17,37 @@ import {
 
 interface UnderTheHoodDrawerProps {
   execution: BotExecutionResult | null;
+  allowedTabs: MissionCapabilities['hoodTabs'];
   onClose: () => void;
 }
 
 type HoodTab = 'path' | 'decision' | 'api' | 'a2ui' | 'metrics';
 
+const ALL_HOOD_TABS: Array<{ id: HoodTab; label: string; icon: typeof Activity }> = [
+  { id: 'path', label: 'Chemin', icon: Activity },
+  { id: 'decision', label: 'Décision', icon: GitBranch },
+  { id: 'api', label: 'Données API', icon: Database },
+  { id: 'a2ui', label: 'JSON A2UI', icon: Code2 },
+  { id: 'metrics', label: 'Métriques', icon: Coins },
+];
+
 export function UnderTheHoodDrawer({
   execution,
+  allowedTabs,
   onClose,
 }: UnderTheHoodDrawerProps) {
-  const [tab, setTab] = useState<HoodTab>('path');
+  const [tab, setTab] = useState<HoodTab>(allowedTabs[0] ?? 'path');
+
+  useEffect(() => {
+    if (!allowedTabs.includes(tab)) {
+      setTab(allowedTabs[0] ?? 'path');
+    }
+  }, [allowedTabs, tab]);
 
   if (!execution) return null;
 
   const { decisionTrace, apiTrace, llmTrace, a2ui, metrics, steps } = execution;
+  const visibleTabs = ALL_HOOD_TABS.filter((item) => allowedTabs.includes(item.id));
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex justify-end">
@@ -42,7 +60,7 @@ export function UnderTheHoodDrawer({
             </div>
             <div>
               <h2 className="font-extrabold text-sm text-slate-900">
-                Sous le capot — Radiographie Architecte
+                Sous le capot — Analyse technique
               </h2>
               <p className="text-xs text-slate-500">
                 Latence totale :{' '}
@@ -67,17 +85,9 @@ export function UnderTheHoodDrawer({
           </button>
         </div>
 
-        {/* Onglets */}
+        {/* Onglets débloqués à cette étape */}
         <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex flex-wrap gap-1.5">
-          {(
-            [
-              { id: 'path', label: '1. Chemin', icon: Activity },
-              { id: 'decision', label: '2. Décision', icon: GitBranch },
-              { id: 'api', label: '3. Données API', icon: Database },
-              { id: 'a2ui', label: '4. JSON A2UI', icon: Code2 },
-              { id: 'metrics', label: '5. Métriques', icon: Coins },
-            ] as const
-          ).map((item) => {
+          {visibleTabs.map((item, idx) => {
             const Icon = item.icon;
             const active = tab === item.id;
             return (
@@ -92,7 +102,9 @@ export function UnderTheHoodDrawer({
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                <span>{item.label}</span>
+                <span>
+                  {idx + 1}. {item.label}
+                </span>
               </button>
             );
           })}

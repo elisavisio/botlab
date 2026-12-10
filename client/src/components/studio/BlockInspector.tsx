@@ -5,6 +5,7 @@ import {
   type DecisionBranch,
   type LeafBlock,
 } from '@shared/bot';
+import type { MissionCapabilities } from '@shared/missions';
 import {
   Brain,
   GitBranch,
@@ -26,15 +27,16 @@ export type SelectedBlockRef =
 interface BlockInspectorProps {
   flow: BotFlow;
   selected: SelectedBlockRef | null;
+  capabilities: MissionCapabilities;
   onChangeFlow: (next: BotFlow) => void;
 }
 
 const LLM_PERSONA_PRESETS = [
-  'Coach sportif sympa',
-  'Critique ciné sarcastique',
   'Neutre et concis',
-  'Professeur Pokémon enthousiaste',
-  'Présentateur météo dynamique',
+  'Coach sportif direct',
+  'Critique cinéma précis',
+  'Présentateur météo factuel',
+  'Analyste stratégique',
 ];
 
 function findSelectedLeaf(flow: BotFlow, selected: SelectedBlockRef): LeafBlock | null {
@@ -51,12 +53,13 @@ function findSelectedLeaf(flow: BotFlow, selected: SelectedBlockRef): LeafBlock 
 export function BlockInspector({
   flow,
   selected,
+  capabilities,
   onChangeFlow,
 }: BlockInspectorProps) {
   if (!selected) {
     return (
       <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-4 text-center text-xs text-slate-500">
-        Clique sur n’importe quel bloc du schéma ci-dessus pour le configurer ici.
+        Clique sur un bloc ci-dessus pour modifier ses réglages.
       </div>
     );
   }
@@ -101,7 +104,7 @@ export function BlockInspector({
         <div className="grid sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Nom de ton bot
+              Nom de l’agent
             </label>
             <input
               type="text"
@@ -113,7 +116,7 @@ export function BlockInspector({
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Message d’invitation dans le chat
+              Message d’accueil dans le chat
             </label>
             <input
               type="text"
@@ -161,7 +164,7 @@ export function BlockInspector({
             {
               id: `branch-${Date.now()}`,
               name: `Branche ${num}`,
-              description: 'Décris quelles demandes doivent aller dans cette branche',
+              description: 'Décris quelles demandes doivent aller sur cette voie',
               blocks: [],
             },
           ],
@@ -222,7 +225,7 @@ export function BlockInspector({
             className="w-full accent-amber-600 cursor-pointer"
           />
           <p className="text-[11px] text-amber-900">
-            Si le score du modèle est sous ce seuil, le bot déclenche automatiquement la branche <strong>« Pas sûr »</strong> au lieu d’inventer.
+            Sous ce seuil, le routeur bascule vers la voie de sécurité <strong>« Pas sûr »</strong> pour demander une précision.
           </p>
         </div>
 
@@ -262,7 +265,7 @@ export function BlockInspector({
                   type="text"
                   value={br.description}
                   onChange={(e) => updateBranch(br.id, { description: e.target.value })}
-                  placeholder="Description courte pour le modèle de décision…"
+                  placeholder="Description courte pour le routeur de décision…"
                   maxLength={160}
                   className="w-full flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:border-amber-500"
                 />
@@ -284,7 +287,7 @@ export function BlockInspector({
         {/* Message branche Pas sûr */}
         <div>
           <label className="block text-xs font-bold text-slate-700 mb-1">
-            Message de la branche automatique « Pas sûr / Demander une précision »
+            Message de la voie de sécurité « Pas sûr / Demander une précision »
           </label>
           <input
             type="text"
@@ -347,7 +350,7 @@ export function BlockInspector({
         <div className="grid sm:grid-cols-2 gap-3 items-end">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Paramètre par défaut (si non précisé dans la question)
+              Paramètre par défaut (si absent de la question)
             </label>
             <input
               type="text"
@@ -374,16 +377,14 @@ export function BlockInspector({
   if (leaf.type === 'llm') {
     return (
       <div className="rounded-2xl border border-sky-200 bg-white p-4 shadow-xs space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sky-700 font-extrabold text-xs uppercase tracking-wider">
-            <Brain className="w-4 h-4" />
-            <span>Configuration · Cerveau LLM (gemini-3.5-flash-lite)</span>
-          </div>
+        <div className="flex items-center gap-2 text-sky-700 font-extrabold text-xs uppercase tracking-wider">
+          <Brain className="w-4 h-4" />
+          <span>Configuration · Cerveau LLM (gemini-3.5-flash-lite)</span>
         </div>
 
         <div>
           <label className="block text-xs font-bold text-slate-700 mb-1">
-            Ton ou rôle du bot
+            Ton ou rôle de l’assistant
           </label>
           <input
             type="text"
@@ -393,7 +394,7 @@ export function BlockInspector({
                 b.type === 'llm' ? { ...b, persona: e.target.value } : b,
               )
             }
-            placeholder="Ex. Coach sportif sympa, Critique ciné sarcastique…"
+            placeholder="Ex. Neutre et concis, Critique cinéma, Coach sportif…"
             maxLength={160}
             className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium focus:outline-none focus:border-sky-500"
           />
@@ -413,37 +414,43 @@ export function BlockInspector({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
-          <span className="text-xs font-bold text-slate-700">
-            Budget de réflexion (Thinking)
-          </span>
-          <div className="inline-flex rounded-lg bg-slate-200 p-0.5">
-            {(['minimal', 'low'] as const).map((lvl) => (
-              <button
-                key={lvl}
-                type="button"
-                onClick={() =>
-                  updateLeaf((b) =>
-                    b.type === 'llm' ? { ...b, thinkingLevel: lvl } : b,
-                  )
-                }
-                className={`px-3 py-1 rounded-md text-xs font-bold cursor-pointer ${
-                  leaf.thinkingLevel === lvl
-                    ? 'bg-white text-sky-700 shadow-xs'
-                    : 'text-slate-600'
-                }`}
-              >
-                {lvl === 'minimal' ? 'Minimal (plus sobre)' : 'Low (plus détaillé)'}
-              </button>
-            ))}
+        {capabilities.allowLlmThinkingSwitch && (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+            <span className="text-xs font-bold text-slate-700">
+              Niveau de réflexion (Thinking)
+            </span>
+            <div className="inline-flex rounded-lg bg-slate-200 p-0.5">
+              {(['minimal', 'low'] as const).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() =>
+                    updateLeaf((b) =>
+                      b.type === 'llm' ? { ...b, thinkingLevel: lvl } : b,
+                    )
+                  }
+                  className={`px-3 py-1 rounded-md text-xs font-bold cursor-pointer ${
+                    leaf.thinkingLevel === lvl
+                      ? 'bg-white text-sky-700 shadow-xs'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  {lvl === 'minimal' ? 'Minimal (plus sobre)' : 'Low (plus détaillé)'}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     );
   }
 
   // 5. Inspecteur : Réponse Texte simple
   if (leaf.type === 'text') {
+    const canUseGenerated =
+      capabilities.allowedBlockTypes.includes('api') ||
+      capabilities.allowedBlockTypes.includes('llm');
+
     return (
       <div className="rounded-2xl border border-slate-300 bg-white p-4 shadow-xs space-y-3">
         <div className="flex items-center gap-2 text-slate-700 font-extrabold text-xs uppercase tracking-wider">
@@ -451,32 +458,34 @@ export function BlockInspector({
           <span>Configuration · Réponse Texte simple</span>
         </div>
 
-        <div className="inline-flex rounded-lg bg-slate-100 p-1">
-          <button
-            type="button"
-            onClick={() =>
-              updateLeaf((b) => (b.type === 'text' ? { ...b, mode: 'static' } : b))
-            }
-            className={`px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer ${
-              leaf.mode === 'static' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            Message statique
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              updateLeaf((b) => (b.type === 'text' ? { ...b, mode: 'generated' } : b))
-            }
-            className={`px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer ${
-              leaf.mode === 'generated' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            Résultat de l’API / LLM
-          </button>
-        </div>
+        {canUseGenerated && (
+          <div className="inline-flex rounded-lg bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() =>
+                updateLeaf((b) => (b.type === 'text' ? { ...b, mode: 'static' } : b))
+              }
+              className={`px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer ${
+                leaf.mode === 'static' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Message statique
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                updateLeaf((b) => (b.type === 'text' ? { ...b, mode: 'generated' } : b))
+              }
+              className={`px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer ${
+                leaf.mode === 'generated' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Résultat de l’API / LLM
+            </button>
+          </div>
+        )}
 
-        {leaf.mode === 'static' ? (
+        {leaf.mode === 'static' || !canUseGenerated ? (
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Texte envoyé (tu peux utiliser <code>{'{{prenom}}'}</code>)
@@ -495,14 +504,14 @@ export function BlockInspector({
           </div>
         ) : (
           <p className="text-xs text-slate-600 bg-slate-50 rounded-lg p-2.5 border border-slate-200">
-            Ce bloc affichera automatiquement le texte généré par le Cerveau LLM ou le résumé brut de l’API précédente.
+            Ce bloc affichera automatiquement le résultat de l’API ou du Cerveau LLM placé juste avant.
           </p>
         )}
       </div>
     );
   }
 
-  // 6. Inspecteur : Interface A2UI (100 % visuel, zéro JSON à écrire)
+  // 6. Inspecteur : Interface A2UI (n'affiche que les composants utiles à l'étape active)
   if (leaf.type === 'a2ui') {
     const toggleComp = (key: keyof typeof leaf.components) => {
       updateLeaf((b) =>
@@ -527,6 +536,20 @@ export function BlockInspector({
       );
     };
 
+    const ALL_A2UI_CATALOG = [
+      { key: 'card', label: 'Carte (Card)', desc: 'Image, titre, badges' },
+      { key: 'carousel', label: 'Carrousel', desc: 'Cartes défilables' },
+      { key: 'gauge', label: 'Jauge (Gauge)', desc: 'Score / Nutri-Score' },
+      { key: 'actionButtons', label: 'Boutons d’action', desc: 'Suggestions cliquables' },
+    ] as const;
+
+    const visibleCatalog = ALL_A2UI_CATALOG.filter((c) =>
+      capabilities.a2uiComponents.includes(c.key),
+    );
+    const effectiveDataSource = capabilities.allowA2UIDataSourceSwitch
+      ? leaf.dataSource
+      : 'custom';
+
     return (
       <div className="rounded-2xl border border-rose-200 bg-white p-4 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -535,54 +558,53 @@ export function BlockInspector({
             <span>Configuration · Interface A2UI (100 % visuel)</span>
           </div>
 
-          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() =>
-                updateLeaf((b) =>
-                  b.type === 'a2ui' ? { ...b, dataSource: 'auto' } : b,
-                )
-              }
-              className={`px-2.5 py-1 rounded-md font-bold cursor-pointer ${
-                leaf.dataSource === 'auto'
-                  ? 'bg-white text-rose-700 shadow-xs'
-                  : 'text-slate-600'
-              }`}
-            >
-              Relier aux données API / LLM
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                updateLeaf((b) =>
-                  b.type === 'a2ui' ? { ...b, dataSource: 'custom' } : b,
-                )
-              }
-              className={`px-2.5 py-1 rounded-md font-bold cursor-pointer ${
-                leaf.dataSource === 'custom'
-                  ? 'bg-white text-rose-700 shadow-xs'
-                  : 'text-slate-600'
-              }`}
-            >
-              Contenu personnalisé
-            </button>
-          </div>
+          {capabilities.allowA2UIDataSourceSwitch && (
+            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() =>
+                  updateLeaf((b) =>
+                    b.type === 'a2ui' ? { ...b, dataSource: 'auto' } : b,
+                  )
+                }
+                className={`px-2.5 py-1 rounded-md font-bold cursor-pointer ${
+                  leaf.dataSource === 'auto'
+                    ? 'bg-white text-rose-700 shadow-xs'
+                    : 'text-slate-600'
+                }`}
+              >
+                Relier aux données API / LLM
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateLeaf((b) =>
+                    b.type === 'a2ui' ? { ...b, dataSource: 'custom' } : b,
+                  )
+                }
+                className={`px-2.5 py-1 rounded-md font-bold cursor-pointer ${
+                  leaf.dataSource === 'custom'
+                    ? 'bg-white text-rose-700 shadow-xs'
+                    : 'text-slate-600'
+                }`}
+              >
+                Contenu personnalisé
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Catalogue visuel des 4 composants A2UI */}
+        {/* Catalogue filtré des composants A2UI */}
         <div>
           <span className="block text-xs font-bold text-slate-700 mb-2">
-            Composants A2UI à assembler :
+            Composants A2UI à afficher :
           </span>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {(
-              [
-                { key: 'card', label: 'Carte (Card)', desc: 'Image, titre, badges' },
-                { key: 'carousel', label: 'Carrousel', desc: 'Cartes défilables' },
-                { key: 'gauge', label: 'Jauge (Gauge)', desc: 'Score / Nutri-Score' },
-                { key: 'actionButtons', label: 'Boutons d’action', desc: 'Suggestions cliquables' },
-              ] as const
-            ).map((c) => {
+          <div
+            className={`grid gap-2 ${
+              visibleCatalog.length <= 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'
+            }`}
+          >
+            {visibleCatalog.map((c) => {
               const checked = leaf.components[c.key];
               return (
                 <button
@@ -612,8 +634,8 @@ export function BlockInspector({
           </div>
         </div>
 
-        {/* Champs simples si contenu personnalisé (ex: Mission 1) */}
-        {leaf.dataSource === 'custom' && (
+        {/* Champs simples si contenu personnalisé (ex. Mission 1) */}
+        {effectiveDataSource === 'custom' && (
           <div className="space-y-3 pt-2 border-t border-slate-100">
             {leaf.components.card && (
               <div className="grid sm:grid-cols-2 gap-2.5">

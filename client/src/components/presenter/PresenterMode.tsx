@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,6 +25,7 @@ import { MISSIONS } from '@shared/missions';
 import type { ServerConfig } from '../../lib/api';
 import { LiveDemoA2UI } from './LiveDemoA2UI';
 import { LiveDemoRouter } from './LiveDemoRouter';
+import { RailwaySwitchDiagram } from './RailwaySwitchDiagram';
 
 interface PresenterModeProps {
   serverConfig: ServerConfig | null;
@@ -41,6 +42,11 @@ export function PresenterMode({
 }: PresenterModeProps) {
   const [slideIndex, setSlideIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [slideIndex]);
 
   const goNext = useCallback(() => {
     setSlideIndex((prev) => Math.min(TOTAL_SLIDES - 1, prev + 1));
@@ -128,8 +134,8 @@ export function PresenterMode({
 
         <div className="flex items-center gap-2.5">
           {serverConfig?.demoMode && (
-            <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-              <Sparkles className="w-3 h-3" />
+            <span className="hidden md:inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+              <Sparkles className="w-3.5 h-3.5" />
               Mode Démo locale
             </span>
           )}
@@ -137,7 +143,7 @@ export function PresenterMode({
             id="btn-presenter-demo-studio"
             type="button"
             onClick={onLaunchDemoStudio}
-            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition-colors"
+            className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition-colors"
           >
             Studio de démo
           </button>
@@ -156,37 +162,45 @@ export function PresenterMode({
         </div>
       </header>
 
-      {/* Scène principale des 9 slides */}
-      <main className="flex-1 overflow-y-auto flex flex-col px-6 sm:px-12 py-6">
-        <div className="w-full max-w-6xl mx-auto my-auto">
+      {/* Scène principale pleine largeur optimisée pour vidéoprojecteur (1366x768 -> 1920x1080) */}
+      <main
+        ref={mainRef}
+        className="flex-1 overflow-y-auto flex flex-col px-6 sm:px-10 lg:px-14 py-4"
+      >
+        <div className="w-full max-w-[1520px] mx-auto my-auto">
           {/* SLIDE 1 — Titre */}
           {slideIndex === 0 && (
-            <div className="text-center space-y-8 py-6">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-sm font-bold">
-                <Bot className="w-4 h-4" />
+            <div className="text-center space-y-8 py-4">
+              <div className="inline-flex items-center gap-2.5 px-5 py-2 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-base sm:text-lg font-bold">
+                <Bot className="w-5 h-5" />
                 <span>Atelier Découverte · Classe de 3ème</span>
               </div>
-              <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.08] max-w-4xl mx-auto">
+              <h1 className="text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-slate-900 leading-[1.06] max-w-5xl mx-auto">
                 Dans les coulisses des Agents IA
               </h1>
-              <p className="text-xl sm:text-2xl text-slate-600 font-medium max-w-2xl mx-auto">
-                Passer de l’autre côté du rideau : comprendre, assembler et tester son propre bot moderne.
+              <p className="text-2xl sm:text-3xl text-slate-600 font-medium max-w-4xl mx-auto leading-snug">
+                Passer de l’autre côté du rideau : concevoir, assembler et tester un agent IA moderne.
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-3xl mx-auto pt-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 pt-4">
                 {[
-                  { icon: Cpu, label: 'Modèle de décision', color: 'text-amber-600 bg-amber-50' },
-                  { icon: CloudSun, label: 'API temps réel', color: 'text-emerald-600 bg-emerald-50' },
-                  { icon: LayoutGrid, label: 'Interfaces A2UI', color: 'text-rose-600 bg-rose-50' },
-                  { icon: ShieldCheck, label: 'Métier Architecte', color: 'text-blue-600 bg-blue-50' },
+                  { icon: Cpu, label: 'Routeur de décision', desc: 'Oriente en ~200 ms', color: 'text-amber-600 bg-amber-50' },
+                  { icon: CloudSun, label: 'API temps réel', desc: 'Faits vérifiés en direct', color: 'text-emerald-600 bg-emerald-50' },
+                  { icon: LayoutGrid, label: 'Interfaces A2UI', desc: 'Composants sécurisés', color: 'text-rose-600 bg-rose-50' },
+                  { icon: ShieldCheck, label: 'Architecte Solution', desc: 'UX, vitesse, coût, fiabilité', color: 'text-blue-600 bg-blue-50' },
                 ].map((item) => (
                   <div
                     key={item.label}
-                    className="rounded-2xl bg-white border border-slate-200 p-4 flex flex-col items-center gap-2 shadow-xs"
+                    className="rounded-2xl bg-white border border-slate-200 p-6 flex flex-col items-center gap-3 shadow-xs"
                   >
-                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${item.color}`}>
-                      <item.icon className="w-6 h-6" />
+                    <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${item.color}`}>
+                      <item.icon className="w-7 h-7" />
                     </div>
-                    <span className="text-sm font-bold text-slate-800">{item.label}</span>
+                    <span className="text-lg sm:text-xl font-extrabold text-slate-900">
+                      {item.label}
+                    </span>
+                    <span className="text-sm sm:text-base text-slate-500 font-medium">
+                      {item.desc}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -197,69 +211,69 @@ export function PresenterMode({
           {slideIndex === 1 && (
             <div className="space-y-6">
               <div className="space-y-2">
-                <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
+                <p className="text-base font-bold uppercase tracking-wider text-blue-600">
                   Slide 2 · Comprendre la différence
                 </p>
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+                <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
                   Vous utilisez déjà l’IA… mais comment marche un vrai service ?
                 </h1>
               </div>
 
               <div className="grid md:grid-cols-2 gap-6">
-                <div className="rounded-2xl bg-white border border-slate-200 p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-xl font-extrabold text-slate-900">
-                      Chat généraliste (boîte magique)
+                <div className="rounded-3xl bg-white border border-slate-200 p-7 sm:p-8 space-y-5 shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+                      Chat généraliste
                     </h2>
-                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
-                      Grand public
+                    <span className="text-sm font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600">
+                      Usage libre
                     </span>
                   </div>
-                  <ul className="space-y-3 text-base text-slate-600">
-                    <li className="flex gap-2.5">
-                      <span className="text-rose-500 font-bold">✕</span>
-                      <span>Peut inventer (« halluciner ») quand il ne sait pas.</span>
+                  <ul className="space-y-4 text-lg sm:text-xl text-slate-700 leading-snug">
+                    <li className="flex gap-3">
+                      <span className="text-rose-500 font-extrabold text-xl">✕</span>
+                      <span>Peut inventer (« halluciner ») quand une information manque.</span>
                     </li>
-                    <li className="flex gap-2.5">
-                      <span className="text-rose-500 font-bold">✕</span>
-                      <span>Ne connaît pas la météo de Brest à la minute près sans outil.</span>
+                    <li className="flex gap-3">
+                      <span className="text-rose-500 font-extrabold text-xl">✕</span>
+                      <span>Ne connaît pas les données en direct (météo, notes, stocks) sans outil.</span>
                     </li>
-                    <li className="flex gap-2.5">
-                      <span className="text-rose-500 font-bold">✕</span>
+                    <li className="flex gap-3">
+                      <span className="text-rose-500 font-extrabold text-xl">✕</span>
                       <span>Répond souvent par de longs pavés de texte.</span>
                     </li>
-                    <li className="flex gap-2.5">
-                      <span className="text-rose-500 font-bold">✕</span>
-                      <span>Réveille un énorme modèle même pour dire « Bonjour ».</span>
+                    <li className="flex gap-3">
+                      <span className="text-rose-500 font-extrabold text-xl">✕</span>
+                      <span>Mobilise un modèle coûteux même pour une demande simple.</span>
                     </li>
                   </ul>
                 </div>
 
-                <div className="rounded-2xl bg-blue-600 text-white p-6 space-y-4 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-xl font-extrabold">
-                      Agent IA moderne (service fiable)
+                <div className="rounded-3xl bg-blue-600 text-white p-7 sm:p-8 space-y-5 shadow-md">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-2xl sm:text-3xl font-extrabold">
+                      Agent IA d’entreprise
                     </h2>
-                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/20 text-white">
-                      En entreprise
+                    <span className="text-sm font-bold px-3 py-1 rounded-full bg-white/20 text-white">
+                      Service fiable
                     </span>
                   </div>
-                  <ul className="space-y-3 text-base text-blue-50">
-                    <li className="flex gap-2.5">
-                      <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0 mt-0.5" />
+                  <ul className="space-y-4 text-lg sm:text-xl text-blue-50 leading-snug">
+                    <li className="flex gap-3">
+                      <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0 mt-1" />
                       <span><strong>Sait dire « je ne suis pas sûr »</strong> grâce à un seuil de confiance.</span>
                     </li>
-                    <li className="flex gap-2.5">
-                      <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0 mt-0.5" />
-                      <span><strong>Interroge de vraies API</strong> (météo, stocks, horaires, notes).</span>
+                    <li className="flex gap-3">
+                      <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0 mt-1" />
+                      <span><strong>Interroge de vraies API</strong> pour répondre avec des faits vérifiés.</span>
                     </li>
-                    <li className="flex gap-2.5">
-                      <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0 mt-0.5" />
-                      <span><strong>Affiche une vraie interface</strong> sécurisée (cartes, jauges, boutons).</span>
+                    <li className="flex gap-3">
+                      <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0 mt-1" />
+                      <span><strong>Pilote une interface sécurisée</strong> (cartes, jauges, boutons).</span>
                     </li>
-                    <li className="flex gap-2.5">
-                      <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0 mt-0.5" />
-                      <span><strong>Rapide et sobre</strong> : chaque brique a un rôle précis.</span>
+                    <li className="flex gap-3">
+                      <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0 mt-1" />
+                      <span><strong>Rapide et sobre</strong> : chaque modèle a un rôle précis.</span>
                     </li>
                   </ul>
                 </div>
@@ -271,43 +285,43 @@ export function PresenterMode({
           {slideIndex === 2 && (
             <div className="space-y-6">
               <div className="space-y-2">
-                <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
-                  Slide 3 · Pourquoi crée-t-on des bots ?
+                <p className="text-base font-bold uppercase tracking-wider text-blue-600">
+                  Slide 3 · À quoi servent les agents IA ?
                 </p>
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+                <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900">
                   Automatiser vs Innover
                 </h1>
               </div>
 
-              <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-xs">
+              <div className="rounded-3xl bg-white border border-slate-200 overflow-hidden shadow-xs">
                 <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200">
-                  <div className="p-7 space-y-4">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-amber-50 text-amber-800 text-sm font-extrabold">
-                      <Zap className="w-4 h-4" />
+                  <div className="p-8 sm:p-10 space-y-5">
+                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-amber-50 text-amber-800 text-lg font-extrabold">
+                      <Zap className="w-5 h-5" />
                       <span>Automatiser</span>
                     </div>
-                    <p className="text-lg font-bold text-slate-900">
-                      Remplacer des tâches répétitives réalisées par des humains.
+                    <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-snug">
+                      Prendre en charge des tâches répétitives 24h/24.
                     </p>
-                    <ul className="space-y-2.5 text-sm text-slate-600">
-                      <li>• Horaires de la piscine ou de la mairie 24h/24</li>
+                    <ul className="space-y-3.5 text-lg sm:text-xl text-slate-700">
+                      <li>• Horaires d’un service public (mairie, piscine, transport)</li>
                       <li>• Suivi d’un colis ou d’un billet de train (SNCF)</li>
-                      <li>• Réinitialiser un mot de passe au support informatique</li>
+                      <li>• Support informatique de premier niveau</li>
                     </ul>
                   </div>
 
-                  <div className="p-7 space-y-4 bg-slate-50/60">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-sm font-extrabold">
-                      <Sparkles className="w-4 h-4" />
+                  <div className="p-8 sm:p-10 space-y-5 bg-slate-50/70">
+                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 text-lg font-extrabold">
+                      <Sparkles className="w-5 h-5" />
                       <span>Innover</span>
                     </div>
-                    <p className="text-lg font-bold text-slate-900">
-                      Créer un service impossible à assurer à l’échelle humaine.
+                    <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-snug">
+                      Offrir un service impossible à assurer à l’échelle humaine.
                     </p>
-                    <ul className="space-y-2.5 text-sm text-slate-600">
-                      <li>• Répondre en même temps à 50 000 personnes dans 20 langues</li>
-                      <li>• Croiser en 1 seconde météo + trafic + alertes personnalisées</li>
-                      <li>• Adapter instantanément l’interface (A2UI) à chaque besoin</li>
+                    <ul className="space-y-3.5 text-lg sm:text-xl text-slate-700">
+                      <li>• Répondre simultanément à 50 000 personnes dans 20 langues</li>
+                      <li>• Croiser en 1 seconde météo, trafic et alertes en temps réel</li>
+                      <li>• Adapter instantanément l’interface (A2UI) à chaque demande</li>
                     </ul>
                   </div>
                 </div>
@@ -315,69 +329,63 @@ export function PresenterMode({
             </div>
           )}
 
-          {/* SLIDE 4 — Avant vs 2026 */}
+          {/* SLIDE 4 — Avant vs 2026 + Schéma ferroviaire interactif */}
           {slideIndex === 3 && (
-            <div className="space-y-6">
-              <div className="space-y-2">
+            <div className="space-y-3.5">
+              <div className="space-y-1">
                 <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
-                  Slide 4 · L’évolution des bots
+                  Slide 4 · L’évolution de la compréhension
                 </p>
                 <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
-                  Comment un bot comprend ? (Avant vs 2026)
+                  Comment un bot comprend et oriente une demande ?
                 </h1>
               </div>
 
-              <div className="grid md:grid-cols-3 gap-5">
-                <div className="rounded-2xl bg-white border border-slate-200 p-6 space-y-3">
-                  <span className="text-xs font-mono font-bold text-slate-400">ÉTAPE 1 · 2010</span>
-                  <h2 className="text-xl font-extrabold text-slate-900">Mots-clés & Règles</h2>
-                  <p className="text-sm text-slate-600 leading-relaxed">
-                    Si le message contient « horaires » + « piscine », afficher la réponse n°4.
+              <div className="grid md:grid-cols-3 gap-3.5">
+                <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-1">
+                  <span className="text-xs font-mono font-bold text-slate-400">2010 · MOTS-CLÉS</span>
+                  <h2 className="text-lg font-extrabold text-slate-900">Règles rigides</h2>
+                  <p className="text-sm text-slate-600 leading-snug">
+                    Cherche des mots exacts (« horaires » + « piscine »). Dès qu’on reformule, le bot échoue.
                   </p>
-                  <div className="rounded-xl bg-slate-50 p-3 text-xs font-mono text-slate-600">
-                    « Y’a moyen de nager demain ? » → ❌ Bot perdu !
-                  </div>
                 </div>
 
-                <div className="rounded-2xl bg-white border border-slate-200 p-6 space-y-3">
-                  <span className="text-xs font-mono font-bold text-sky-600">ÉTAPE 2 · 2018</span>
-                  <h2 className="text-xl font-extrabold text-slate-900">NLU (Intentions + Entités)</h2>
-                  <p className="text-sm text-slate-600 leading-relaxed">
-                    Un petit modèle IA repère l’<strong>intention</strong> (« chercher_horaire ») et les <strong>entités</strong> (« piscine », « demain »).
+                <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-1">
+                  <span className="text-xs font-mono font-bold text-sky-600">2018 · NLU</span>
+                  <h2 className="text-lg font-extrabold text-slate-900">Intentions + Entités</h2>
+                  <p className="text-sm text-slate-600 leading-snug">
+                    Détecte l’objectif et les paramètres, mais exige des centaines d’exemples entraînés à la main.
                   </p>
-                  <div className="rounded-xl bg-sky-50 p-3 text-xs text-sky-900">
-                    Plus souple, mais il fallait entraîner des centaines d’exemples à la main.
-                  </div>
                 </div>
 
-                <div className="rounded-2xl bg-slate-900 text-white p-6 space-y-3 shadow-sm">
-                  <span className="text-xs font-mono font-bold text-emerald-400">ÉTAPE 3 · 2026</span>
-                  <h2 className="text-xl font-extrabold">Modèle de décision + LLM</h2>
-                  <p className="text-sm text-slate-300 leading-relaxed">
-                    Un <strong>modèle de décision</strong> (<code className="text-amber-300">gemini-decision-1</code>) route en ~200 ms avec probabilités calibrées, puis un <strong>LLM léger</strong> synthétise seulement quand c’est utile.
+                <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-1 shadow-xs">
+                  <span className="text-xs font-mono font-bold text-emerald-400">2026 · ARCHITECTURE HYBRIDE</span>
+                  <h2 className="text-lg font-extrabold">Aiguillage IA + LLM léger</h2>
+                  <p className="text-sm text-slate-200 leading-snug">
+                    Un <strong>modèle de décision</strong> aiguille en ~200 ms sans écrire de texte, puis un LLM intervient si besoin.
                   </p>
-                  <div className="rounded-xl bg-white/10 p-3 text-xs text-emerald-300 font-semibold">
-                    ✓ Comprend le langage naturel · ✓ Rapide · ✓ Anti-hallucination
-                  </div>
                 </div>
               </div>
+
+              {/* Introduction interactive visuelle du concept d'aiguillage ferroviaire */}
+              <RailwaySwitchDiagram />
             </div>
           )}
 
-          {/* SLIDE 5 — DÉMO LIVE #1 : L'Aiguilleur Malin */}
+          {/* SLIDE 5 — DÉMO LIVE #1 : Le Routeur de Décision (gemini-decision-1) */}
           {slideIndex === 4 && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <p className="text-sm font-bold uppercase tracking-wider text-amber-600">
+                  <p className="text-base font-bold uppercase tracking-wider text-amber-600">
                     Slide 5 · Démo Live #1
                   </p>
-                  <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-                    L’Aiguilleur Malin : Modèle de décision vs LLM
+                  <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900">
+                    Le Routeur de Décision : Modèle de décision vs LLM
                   </h1>
                 </div>
-                <span className="text-xs font-semibold text-slate-500">
-                  Essayez une phrase claire puis une phrase ambiguë (« Ça va ? »)
+                <span className="text-base font-semibold text-slate-600">
+                  Testez une question claire puis une phrase ambiguë (« Ça va ? »)
                 </span>
               </div>
               <LiveDemoRouter />
@@ -388,56 +396,56 @@ export function PresenterMode({
           {slideIndex === 5 && (
             <div className="space-y-6">
               <div className="space-y-2">
-                <p className="text-sm font-bold uppercase tracking-wider text-emerald-600">
+                <p className="text-base font-bold uppercase tracking-wider text-emerald-600">
                   Slide 6 · Connecté au monde réel
                 </p>
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+                <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900">
                   Donner des mains au bot : les API
                 </h1>
-                <p className="text-base text-slate-600">
-                  Un LLM seul ignore la météo de ce matin ou les dernières stats. Une API lui donne des faits vérifiés en direct.
+                <p className="text-xl sm:text-2xl text-slate-600">
+                  Un LLM seul ne connaît pas le temps réel. Connecté à des API publiques, il répond avec des faits vérifiés.
                 </p>
               </div>
 
-              {/* Schéma de flux visuel */}
-              <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-xs">
+              {/* Schéma de flux agrandi */}
+              <div className="rounded-3xl bg-white border border-slate-200 p-6 sm:p-7 shadow-xs">
                 <div className="grid md:grid-cols-7 gap-3 items-center text-center">
-                  <div className="md:col-span-1 rounded-xl bg-blue-50 border border-blue-200 p-4">
-                    <div className="font-extrabold text-sm text-blue-900">Élève</div>
-                    <div className="text-[11px] text-blue-700 mt-1">« Il pleut à Brest ? »</div>
+                  <div className="rounded-2xl bg-blue-50 border border-blue-200 p-5">
+                    <div className="font-extrabold text-lg text-blue-900">Utilisateur</div>
+                    <div className="text-sm text-blue-700 mt-1 font-medium">« Il pleut à Brest ? »</div>
                   </div>
-                  <div className="text-slate-400 font-bold text-xl">→</div>
-                  <div className="md:col-span-1 rounded-xl bg-amber-50 border border-amber-200 p-4">
-                    <div className="font-extrabold text-sm text-amber-900">Bot + Routeur</div>
-                    <div className="text-[11px] text-amber-800 mt-1">Choisit l’outil</div>
+                  <div className="text-slate-400 font-extrabold text-3xl">→</div>
+                  <div className="rounded-2xl bg-amber-50 border border-amber-200 p-5">
+                    <div className="font-extrabold text-lg text-amber-900">Routeur IA</div>
+                    <div className="text-sm text-amber-800 mt-1 font-medium">Choisit l’API Météo</div>
                   </div>
-                  <div className="text-slate-400 font-bold text-xl">→</div>
-                  <div className="md:col-span-1 rounded-xl bg-emerald-50 border border-emerald-200 p-4">
-                    <div className="font-extrabold text-sm text-emerald-900">API Réelle</div>
-                    <div className="text-[11px] text-emerald-800 mt-1">14 °C · 70 % pluie</div>
+                  <div className="text-slate-400 font-extrabold text-3xl">→</div>
+                  <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-5">
+                    <div className="font-extrabold text-lg text-emerald-900">API Réelle</div>
+                    <div className="text-sm text-emerald-800 mt-1 font-medium">Température, vent, pluie</div>
                   </div>
-                  <div className="text-slate-400 font-bold text-xl">→</div>
-                  <div className="md:col-span-1 rounded-xl bg-rose-50 border border-rose-200 p-4">
-                    <div className="font-extrabold text-sm text-rose-900">Réponse fiable</div>
-                    <div className="text-[11px] text-rose-800 mt-1">0 invention !</div>
+                  <div className="text-slate-400 font-extrabold text-3xl">→</div>
+                  <div className="rounded-2xl bg-rose-50 border border-rose-200 p-5">
+                    <div className="font-extrabold text-lg text-rose-900">Réponse fiable</div>
+                    <div className="text-sm text-rose-800 mt-1 font-medium">Zéro invention</div>
                   </div>
                 </div>
               </div>
 
-              {/* Les 4 API disponibles dans l'atelier */}
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Les 4 API publiques disponibles */}
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {[
-                  { icon: CloudSun, name: 'Open-Meteo', desc: 'Température, vent, risque de pluie dans n’importe quelle ville.', color: 'text-sky-600 bg-sky-50' },
+                  { icon: CloudSun, name: 'Open-Meteo', desc: 'Température, vent et risque de pluie dans n’importe quelle ville.', color: 'text-sky-600 bg-sky-50' },
                   { icon: Film, name: 'TVMaze', desc: 'Affiches, notes, genres et résumés de séries TV.', color: 'text-indigo-600 bg-indigo-50' },
                   { icon: Gamepad2, name: 'PokéAPI', desc: 'Illustration officielle, types, PV, attaque, défense et vitesse.', color: 'text-amber-600 bg-amber-50' },
                   { icon: Utensils, name: 'Open Food Facts', desc: 'Photo produit, Nutri-Score, calories et sucres pour 100 g.', color: 'text-emerald-600 bg-emerald-50' },
                 ].map((api) => (
-                  <div key={api.name} className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${api.color}`}>
-                      <api.icon className="w-5 h-5" />
+                  <div key={api.name} className="rounded-2xl bg-white border border-slate-200 p-6 space-y-3 shadow-xs">
+                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${api.color}`}>
+                      <api.icon className="w-6 h-6" />
                     </div>
-                    <div className="font-extrabold text-slate-900 text-sm">{api.name}</div>
-                    <p className="text-xs text-slate-600 leading-relaxed">{api.desc}</p>
+                    <div className="font-extrabold text-slate-900 text-xl">{api.name}</div>
+                    <p className="text-base text-slate-600 leading-snug">{api.desc}</p>
                   </div>
                 ))}
               </div>
@@ -449,15 +457,15 @@ export function PresenterMode({
             <div className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <p className="text-sm font-bold uppercase tracking-wider text-rose-600">
+                  <p className="text-base font-bold uppercase tracking-wider text-rose-600">
                     Slide 7 · Démo Live #2
                   </p>
-                  <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
+                  <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900">
                     Adieu les murs de texte : A2UI (Agent-to-UI)
                   </h1>
                 </div>
-                <span className="text-xs font-semibold text-slate-500">
-                  L’agent envoie un JSON déclaratif validé par Zod — jamais de code HTML/JS libre
+                <span className="text-base font-semibold text-slate-600">
+                  JSON déclaratif validé par schéma Zod — zéro HTML/JS arbitraire
                 </span>
               </div>
               <LiveDemoA2UI />
@@ -468,43 +476,43 @@ export function PresenterMode({
           {slideIndex === 7 && (
             <div className="space-y-6">
               <div className="space-y-2">
-                <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
+                <p className="text-base font-bold uppercase tracking-wider text-blue-600">
                   Slide 8 · Découvrir un métier de la tech
                 </p>
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+                <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900">
                   Et un Architecte Solution, ça fait quoi ?
                 </h1>
-                <p className="text-base text-slate-600">
-                  C’est le <strong>chef d’orchestre des briques Lego</strong> : choisir le bon outil au bon endroit selon 4 piliers.
+                <p className="text-xl sm:text-2xl text-slate-600">
+                  Il assemble les bonnes briques au bon endroit en arbitrant sur <strong>4 critères mesurables</strong> :
                 </p>
               </div>
 
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {[
                   {
                     icon: LayoutGrid,
                     title: '1. Expérience (UX)',
-                    desc: 'Est-ce utile, rapide à lire et agréable ? (Cartes A2UI, boutons cliquables).',
+                    desc: 'Est-ce clair, utile et agréable ? (Cartes A2UI, jauges, boutons cliquables).',
                     accent: 'border-t-4 border-t-rose-500',
                     iconBg: 'bg-rose-50 text-rose-600',
                   },
                   {
                     icon: Gauge,
                     title: '2. Vitesse',
-                    desc: 'L’utilisateur n’attend pas 8 secondes : routeur ~200 ms + cache API.',
+                    desc: 'Temps de réponse fluide : routeur ~200 ms + mise en cache des API.',
                     accent: 'border-t-4 border-t-sky-500',
                     iconBg: 'bg-sky-50 text-sky-600',
                   },
                   {
                     icon: Coins,
                     title: '3. Coût & Sobriété',
-                    desc: 'Moins de tokens = moins de serveurs, moins d’énergie et une facture divisée par 20.',
+                    desc: 'Moins de tokens générés = moins de calcul serveur, moins d’énergie et facture réduite.',
                     accent: 'border-t-4 border-t-emerald-500',
                     iconBg: 'bg-emerald-50 text-emerald-600',
                   },
                   {
                     icon: ShieldCheck,
-                    title: '4. Confiance & Sécurité',
+                    title: '4. Fiabilité & Sécurité',
                     desc: 'Seuil de confiance anti-hallucination, clés API côté serveur, validation Zod.',
                     accent: 'border-t-4 border-t-amber-500',
                     iconBg: 'bg-amber-50 text-amber-600',
@@ -512,13 +520,17 @@ export function PresenterMode({
                 ].map((pillar) => (
                   <div
                     key={pillar.title}
-                    className={`rounded-2xl bg-white border border-slate-200 ${pillar.accent} p-5 space-y-3 shadow-xs`}
+                    className={`rounded-2xl bg-white border border-slate-200 ${pillar.accent} p-6 sm:p-7 space-y-4 shadow-xs`}
                   >
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${pillar.iconBg}`}>
-                      <pillar.icon className="w-5 h-5" />
+                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${pillar.iconBg}`}>
+                      <pillar.icon className="w-6 h-6" />
                     </div>
-                    <h2 className="font-extrabold text-base text-slate-900">{pillar.title}</h2>
-                    <p className="text-xs text-slate-600 leading-relaxed">{pillar.desc}</p>
+                    <h2 className="font-extrabold text-xl sm:text-2xl text-slate-900">
+                      {pillar.title}
+                    </h2>
+                    <p className="text-base sm:text-lg text-slate-600 leading-snug">
+                      {pillar.desc}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -529,30 +541,32 @@ export function PresenterMode({
           {slideIndex === 8 && (
             <div className="space-y-6 text-center">
               <div className="space-y-2">
-                <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
-                  Slide 9 · Place à la pratique
+                <p className="text-base font-bold uppercase tracking-wider text-blue-600">
+                  Slide 9 · Place à l’atelier
                 </p>
-                <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900">
-                  À vous de jouer !
+                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900">
+                  À vous de concevoir votre agent
                 </h1>
-                <p className="text-base text-slate-600 max-w-xl mx-auto">
-                  5 missions progressives pour assembler votre propre bot, inspecter ce qui se passe sous le capot et décrocher vos étoiles d’Architecte Solution.
+                <p className="text-xl sm:text-2xl text-slate-600 max-w-3xl mx-auto">
+                  5 étapes progressives : chaque étape débloque uniquement les briques dont vous avez besoin.
                 </p>
               </div>
 
-              <div className="grid sm:grid-cols-5 gap-3 text-left">
+              <div className="grid sm:grid-cols-5 gap-4 text-left">
                 {MISSIONS.map((m) => (
                   <div
                     key={m.id}
-                    className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2 shadow-xs"
+                    className="rounded-2xl bg-white border border-slate-200 p-5 space-y-2.5 shadow-xs flex flex-col"
                   >
-                    <span className="inline-block text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700">
+                    <span className="inline-block self-start text-xs font-extrabold px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700">
                       Mission {m.id}
                     </span>
-                    <div className="font-extrabold text-sm text-slate-900 leading-snug">
+                    <div className="font-extrabold text-lg text-slate-900 leading-snug">
                       {m.title}
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">{m.goal}</p>
+                    <p className="text-sm sm:text-base text-slate-600 leading-snug">
+                      {m.goal}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -562,7 +576,7 @@ export function PresenterMode({
                   id="slide9-launch-studio"
                   type="button"
                   onClick={onLaunchDemoStudio}
-                  className="inline-flex items-center gap-3 px-8 py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-lg shadow-md transition-all cursor-pointer active:scale-[0.98]"
+                  className="inline-flex items-center gap-3 px-9 py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xl shadow-md transition-all cursor-pointer active:scale-[0.98]"
                 >
                   <Rocket className="w-6 h-6" />
                   <span>Lancer le Studio de démonstration</span>
@@ -580,30 +594,30 @@ export function PresenterMode({
           type="button"
           onClick={goPrev}
           disabled={slideIndex === 0}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Précédent</span>
         </button>
 
         {/* Points de progression cliquables */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           {Array.from({ length: TOTAL_SLIDES }).map((_, idx) => (
             <button
               key={idx}
               type="button"
               onClick={() => setSlideIndex(idx)}
               aria-label={`Aller à la slide ${idx + 1}`}
-              className={`h-2.5 rounded-full transition-all cursor-pointer ${
+              className={`h-3 rounded-full transition-all cursor-pointer ${
                 idx === slideIndex
-                  ? 'w-8 bg-blue-600'
+                  ? 'w-9 bg-blue-600'
                   : idx < slideIndex
-                    ? 'w-2.5 bg-blue-300 hover:bg-blue-400'
-                    : 'w-2.5 bg-slate-200 hover:bg-slate-300'
+                    ? 'w-3 bg-blue-300 hover:bg-blue-400'
+                    : 'w-3 bg-slate-200 hover:bg-slate-300'
               }`}
             />
           ))}
-          <span className="ml-2 text-xs font-mono font-bold text-slate-500">
+          <span className="ml-2 text-sm font-mono font-bold text-slate-600">
             {slideIndex + 1} / {TOTAL_SLIDES}
           </span>
         </div>
@@ -613,7 +627,7 @@ export function PresenterMode({
           type="button"
           onClick={goNext}
           disabled={slideIndex === TOTAL_SLIDES - 1}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold disabled:opacity-40 cursor-pointer"
         >
           <span>Suivant</span>
           <ArrowRight className="w-4 h-4" />

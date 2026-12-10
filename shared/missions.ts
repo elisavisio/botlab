@@ -9,6 +9,33 @@ export interface MissionProgressSnapshot {
   lastExecution: BotExecutionResult | null;
 }
 
+/**
+ * Définit exactement quels éléments de l'interface du Studio sont activés
+ * pour la mission en cours (déblocage progressif afin d'éviter la surcharge visuelle).
+ */
+export interface MissionCapabilities {
+  allowedBlockTypes: Array<'decision' | 'api' | 'llm' | 'text' | 'a2ui'>;
+  a2uiComponents: Array<'card' | 'carousel' | 'gauge' | 'actionButtons'>;
+  allowA2UIDataSourceSwitch: boolean;
+  allowLlmThinkingSwitch: boolean;
+  showUnderTheHood: boolean;
+  hoodTabs: Array<'path' | 'decision' | 'api' | 'a2ui' | 'metrics'>;
+  showArchitectScore: boolean;
+  showShareButton: boolean;
+}
+
+/** Capacités complètes (Mission 5 et Mode Démo / Crash-test Animateur). */
+export const FULL_CAPABILITIES: MissionCapabilities = {
+  allowedBlockTypes: ['decision', 'api', 'llm', 'text', 'a2ui'],
+  a2uiComponents: ['card', 'carousel', 'gauge', 'actionButtons'],
+  allowA2UIDataSourceSwitch: true,
+  allowLlmThinkingSwitch: true,
+  showUnderTheHood: true,
+  hoodTabs: ['path', 'decision', 'api', 'a2ui', 'metrics'],
+  showArchitectScore: true,
+  showShareButton: true,
+};
+
 export interface MissionDefinition {
   id: number;
   title: string;
@@ -16,6 +43,8 @@ export interface MissionDefinition {
   badge: string;
   goal: string;
   hint: string;
+  unlockedSummary: string;
+  capabilities: MissionCapabilities;
   checklist: {
     id: string;
     label: string;
@@ -32,17 +61,29 @@ function getAllLeafBlocks(flow: BotFlow) {
 }
 
 /**
- * Les 5 Missions progressives de l'atelier BotLab (élèves de 3ème).
- * Chacune dispose de cases à cocher automatiques + un exemple corrigé chargeable en 1 clic.
+ * Les 5 Missions progressives de l'atelier BotLab (classe de 3ème).
+ * Chaque mission n'active que les blocs et options nécessaires pour éviter
+ * de surcharger l'interface et permettre à chaque élève d'avancer sereinement.
  */
 export const MISSIONS: MissionDefinition[] = [
   {
     id: 1,
-    title: 'Bonjour le monde',
-    subtitle: 'Mission 1 · Premiers composants A2UI',
-    badge: 'Démarrage',
-    goal: 'Crée un bot qui accueille l’utilisateur avec une Carte A2UI et au moins 2 Boutons d’action cliquables.',
-    hint: 'Ajoute un bloc « Interface A2UI », coche « Carte » et « Boutons d’action », puis teste dans le chat à droite.',
+    title: 'Premier contact (A2UI)',
+    subtitle: 'Mission 1 · Carte et boutons interactifs',
+    badge: 'Étape 1',
+    goal: 'Construis un accueil clair avec une Carte A2UI et au moins 2 Boutons d’action cliquables.',
+    hint: 'Clique sur « + Interface A2UI », vérifie que « Carte » et « Boutons d’action » sont cochés, personnalise le titre puis teste dans le chat à droite.',
+    unlockedSummary: 'Interface A2UI (Carte + Boutons)',
+    capabilities: {
+      allowedBlockTypes: ['a2ui', 'text'],
+      a2uiComponents: ['card', 'actionButtons'],
+      allowA2UIDataSourceSwitch: false,
+      allowLlmThinkingSwitch: false,
+      showUnderTheHood: false,
+      hoodTabs: ['path'],
+      showArchitectScore: false,
+      showShareButton: false,
+    },
     checklist: [
       {
         id: 'm1-a2ui-card',
@@ -54,7 +95,7 @@ export const MISSIONS: MissionDefinition[] = [
       },
       {
         id: 'm1-a2ui-buttons',
-        label: 'Activer les Boutons d’action (au moins 2 boutons)',
+        label: 'Activer au moins 2 Boutons d’action cliquables',
         check: (flow) =>
           getAllLeafBlocks(flow).some(
             (b) =>
@@ -65,19 +106,19 @@ export const MISSIONS: MissionDefinition[] = [
       },
       {
         id: 'm1-test',
-        label: 'Tester ton bot dans le simulateur de chat',
+        label: 'Envoyer un message dans le simulateur de chat',
         check: (_flow, progress) => progress.testedCount >= 1,
       },
     ],
     solutionFlow: {
       id: 'mission-1-solution',
-      name: 'Mon Premier Bot A2UI',
+      name: 'Assistant Accueil A2UI',
       author: 'Exemple corrigé',
       input: {
         id: 'input-1',
         type: 'input',
-        welcomePrompt: 'Dis bonjour ou clique sur un bouton !',
-        sampleMessages: ['Bonjour !', 'Qui es-tu ?'],
+        welcomePrompt: 'Envoie un message ou clique sur un bouton ci-dessous.',
+        sampleMessages: ['Bonjour !', 'Que sais-tu faire ?'],
       },
       rootBlocks: [
         {
@@ -90,16 +131,16 @@ export const MISSIONS: MissionDefinition[] = [
             gauge: false,
             actionButtons: true,
           },
-          customTitle: 'Salut ! Je suis AstroBot',
-          customSubtitle: 'Ton assistant créé pendant l’atelier de 3ème',
+          customTitle: 'Bienvenue sur mon assistant BotLab',
+          customSubtitle: 'Interface structurée A2UI · Atelier 3ème',
           customDescription:
-            'Au lieu d’écrire un long paragraphe, j’affiche une vraie carte interactive et des boutons cliquables.',
-          customBadge: 'A2UI Actif',
-          customGaugeLabel: 'Énergie',
-          customGaugeValue: 95,
+            'Plutôt que d’afficher un long bloc de texte, cet agent assemble une carte lisible et des boutons d’action.',
+          customBadge: 'A2UI v1',
+          customGaugeLabel: 'Indice',
+          customGaugeValue: 90,
           customButtons: [
-            { label: 'Découvrir mes pouvoirs', payload: 'Quels sont tes pouvoirs ?' },
-            { label: 'Lancer un quiz express', payload: 'Fais-moi un quiz !' },
+            { label: 'Voir les fonctionnalités', payload: 'Que sais-tu faire ?' },
+            { label: 'Lancer un exemple', payload: 'Montre-moi un exemple' },
           ],
         },
       ],
@@ -108,11 +149,22 @@ export const MISSIONS: MissionDefinition[] = [
   },
   {
     id: 2,
-    title: 'L’aiguilleur malin',
-    subtitle: 'Mission 2 · Routeur gemini-decision-1',
-    badge: 'Décision 0-token',
-    goal: 'Ajoute le Routeur Décision (gemini-decision-1) avec au moins 2 branches, règle le seuil de confiance pour attraper une phrase piège, puis ouvre « Voir sous le capot ».',
-    hint: 'Ajoute un Routeur Décision, règle le curseur vers 75 %, envoie une phrase floue comme « Ça va ? » ou « Blabla » et clique sur « Voir sous le capot ».',
+    title: 'Le routeur de décision',
+    subtitle: 'Mission 2 · Aiguillage et seuil de confiance',
+    badge: 'Étape 2',
+    goal: 'Ajoute le Routeur Décision (gemini-decision-1) avec 2 branches, règle le seuil de confiance pour détecter une phrase ambiguë, puis ouvre « Voir sous le capot ».',
+    hint: 'Ajoute le « Routeur Décision », règle le seuil vers 75 %, envoie « Ça va ? » dans le chat et clique sur « Voir sous le capot » pour lire les scores.',
+    unlockedSummary: '+ Routeur Décision (0 token sortie) · + Voir sous le capot',
+    capabilities: {
+      allowedBlockTypes: ['decision', 'text'],
+      a2uiComponents: ['card', 'actionButtons'],
+      allowA2UIDataSourceSwitch: false,
+      allowLlmThinkingSwitch: false,
+      showUnderTheHood: true,
+      hoodTabs: ['path', 'decision', 'metrics'],
+      showArchitectScore: false,
+      showShareButton: false,
+    },
     checklist: [
       {
         id: 'm2-router',
@@ -122,7 +174,7 @@ export const MISSIONS: MissionDefinition[] = [
       },
       {
         id: 'm2-uncertain',
-        label: 'Tester une phrase piège qui déclenche la branche « Pas sûr »',
+        label: 'Tester une phrase ambiguë qui déclenche la voie « Pas sûr »',
         check: (_flow, progress) => progress.triggeredUncertainBranch,
       },
       {
@@ -133,12 +185,12 @@ export const MISSIONS: MissionDefinition[] = [
     ],
     solutionFlow: {
       id: 'mission-2-solution',
-      name: 'Bot Aiguilleur Malin',
+      name: 'Bot Routeur de Décision',
       author: 'Exemple corrigé',
       input: {
         id: 'input-1',
         type: 'input',
-        welcomePrompt: 'Teste une vraie question ou une phrase piège (« Ça va ? »)',
+        welcomePrompt: 'Teste une question précise ou une phrase ambiguë (« Ça va ? »).',
         sampleMessages: ['Il pleut à Brest ?', 'Parle-moi de Stranger Things', 'Ça va ?'],
       },
       rootBlocks: [],
@@ -147,7 +199,7 @@ export const MISSIONS: MissionDefinition[] = [
         type: 'decision',
         confidenceThreshold: 0.75,
         uncertainMessage:
-          'Je hésite sur ta demande ! Tu veux plutôt la météo ou des infos sur une série TV ?',
+          'Ta demande est trop vague pour être orientée sans erreur. Cherches-tu la météo ou une série TV ?',
         branches: [
           {
             id: 'branch-meteo',
@@ -158,20 +210,20 @@ export const MISSIONS: MissionDefinition[] = [
                 id: 'text-meteo',
                 type: 'text',
                 mode: 'static',
-                template: 'Branche Météo détectée ! Prochaine étape : connecter la vraie API Open-Meteo.',
+                template: 'Demande orientée vers la branche Météo. Étape suivante : connecter l’API Open-Meteo.',
               },
             ],
           },
           {
             id: 'branch-series',
             name: 'Séries TV',
-            description: 'Questions sur un film, une série TV, un épisode, Netflix ou des acteurs',
+            description: 'Questions sur un film, une série TV, un épisode ou une note',
             blocks: [
               {
                 id: 'text-series',
                 type: 'text',
                 mode: 'static',
-                template: 'Branche Séries TV détectée ! Prochaine étape : connecter la vraie API TVMaze.',
+                template: 'Demande orientée vers la branche Séries TV. Étape suivante : connecter l’API TVMaze.',
               },
             ],
           },
@@ -181,31 +233,42 @@ export const MISSIONS: MissionDefinition[] = [
   },
   {
     id: 3,
-    title: 'Connecté au monde réel',
-    subtitle: 'Mission 3 · Les API comme « mains » du bot',
-    badge: 'Données réelles',
-    goal: 'Branche au moins une vraie API publique (Météo, Séries TV, Pokémon ou Nutrition) sur une branche et teste une vraie requête.',
-    hint: 'Dans une branche du Routeur (ou dans le flux), ajoute un bloc « Appel API », choisis par exemple Météo ou Pokémon, puis pose une vraie question.',
+    title: 'Connecté au monde réel (API)',
+    subtitle: 'Mission 3 · Données vérifiées en direct',
+    badge: 'Étape 3',
+    goal: 'Branche une API publique réelle (Météo, Séries TV, Pokémon ou Nutrition) dans une branche et exécute une vraie requête.',
+    hint: 'Sélectionne une branche du Routeur, clique sur « + Appel API », choisis un service (ex. Météo ou Pokémon) puis ajoute un bloc « Texte » (mode Résultat de l’API).',
+    unlockedSummary: '+ Appel API (Météo, Séries, Pokémon, Nutrition)',
+    capabilities: {
+      allowedBlockTypes: ['decision', 'api', 'text'],
+      a2uiComponents: ['card', 'actionButtons'],
+      allowA2UIDataSourceSwitch: false,
+      allowLlmThinkingSwitch: false,
+      showUnderTheHood: true,
+      hoodTabs: ['path', 'decision', 'api', 'metrics'],
+      showArchitectScore: false,
+      showShareButton: false,
+    },
     checklist: [
       {
         id: 'm3-api-block',
-        label: 'Ajouter un bloc Appel API (Météo, Séries, Pokémon ou Nutrition)',
+        label: 'Ajouter un bloc Appel API dans une branche',
         check: (flow) => getAllLeafBlocks(flow).some((b) => b.type === 'api'),
       },
       {
         id: 'm3-api-test',
-        label: 'Exécuter une vraie requête qui interroge l’API',
+        label: 'Tester une requête réelle qui interroge l’API',
         check: (_flow, progress) => progress.usedRealApi,
       },
     ],
     solutionFlow: {
       id: 'mission-3-solution',
-      name: 'Bot Connecté Météo & Pokémon',
+      name: 'Bot Connecté API',
       author: 'Exemple corrigé',
       input: {
         id: 'input-1',
         type: 'input',
-        welcomePrompt: 'Demande la météo d’une ville ou les stats d’un Pokémon !',
+        welcomePrompt: 'Demande la météo d’une ville ou les statistiques d’un Pokémon.',
         sampleMessages: ['Il pleut à Brest ?', 'Donne-moi les stats de Pikachu', 'Quel temps à Lyon ?'],
       },
       rootBlocks: [],
@@ -214,7 +277,7 @@ export const MISSIONS: MissionDefinition[] = [
         type: 'decision',
         confidenceThreshold: 0.72,
         uncertainMessage:
-          'Je n’ai pas compris si tu veux la météo ou un Pokémon. Précise-moi ta question !',
+          'Je ne sais pas si tu souhaites la météo ou une fiche Pokémon. Peux-tu préciser ?',
         branches: [
           {
             id: 'branch-meteo',
@@ -260,20 +323,31 @@ export const MISSIONS: MissionDefinition[] = [
   },
   {
     id: 4,
-    title: 'Adieu le pavé de texte (A2UI)',
-    subtitle: 'Mission 4 · Interface sécurisée + Cerveau LLM',
-    badge: 'A2UI + LLM',
-    goal: 'Remplace la réponse texte par un assemblage visuel A2UI (Carte + Jauge ou Carrousel + Boutons) enrichi par un court commentaire du bloc Cerveau LLM.',
-    hint: 'Ajoute un bloc « Cerveau LLM » (choisis un ton amusant !) suivi d’un bloc « Interface A2UI » avec Carte + Jauge + Boutons cochés.',
+    title: 'Interface A2UI + Cerveau LLM',
+    subtitle: 'Mission 4 · Remplacer le pavé de texte',
+    badge: 'Étape 4',
+    goal: 'Ajoute un bloc Cerveau LLM pour le commentaire puis remplace la réponse texte par un assemblage A2UI complet (Carte + Jauge ou Carrousel + Boutons).',
+    hint: 'Dans ta branche, ajoute « Cerveau LLM » (choisis un rôle) puis « Interface A2UI » avec au moins 2 composants cochés (ex. Carte + Jauge + Boutons).',
+    unlockedSummary: '+ Cerveau LLM (gemini-3.5-flash-lite) · + Catalogue A2UI complet',
+    capabilities: {
+      allowedBlockTypes: ['decision', 'api', 'llm', 'a2ui', 'text'],
+      a2uiComponents: ['card', 'carousel', 'gauge', 'actionButtons'],
+      allowA2UIDataSourceSwitch: true,
+      allowLlmThinkingSwitch: true,
+      showUnderTheHood: true,
+      hoodTabs: ['path', 'decision', 'api', 'a2ui', 'metrics'],
+      showArchitectScore: false,
+      showShareButton: false,
+    },
     checklist: [
       {
         id: 'm4-llm',
-        label: 'Ajouter un bloc Cerveau LLM (gemini-3.5-flash-lite) avec un ton',
+        label: 'Ajouter un bloc Cerveau LLM (gemini-3.5-flash-lite)',
         check: (flow) => getAllLeafBlocks(flow).some((b) => b.type === 'llm'),
       },
       {
         id: 'm4-a2ui-rich',
-        label: 'Assembler une Interface A2UI avec au moins 2 composants (ex. Carte + Jauge)',
+        label: 'Assembler au moins 2 composants A2UI (ex. Carte + Jauge)',
         check: (flow) =>
           getAllLeafBlocks(flow).some(
             (b) =>
@@ -287,7 +361,7 @@ export const MISSIONS: MissionDefinition[] = [
       },
       {
         id: 'm4-click-button',
-        label: 'Tester et cliquer sur un bouton A2UI directement dans le chat',
+        label: 'Tester l’affichage A2UI et cliquer sur un bouton d’action',
         check: (_flow, progress) =>
           progress.clickedA2UIButton ||
           (progress.lastExecution?.a2ui !== null && progress.usedRealApi),
@@ -295,13 +369,13 @@ export const MISSIONS: MissionDefinition[] = [
     ],
     solutionFlow: {
       id: 'mission-4-solution',
-      name: 'Ciné & Poké A2UI',
+      name: 'Agent Séries & Pokémon A2UI',
       author: 'Exemple corrigé',
       input: {
         id: 'input-1',
         type: 'input',
-        welcomePrompt: 'Demande une série TV ou un Pokémon pour voir le rendu A2UI !',
-        sampleMessages: ['Parle-moi de Stranger Things', 'Stats de Dracaufeu', 'Nutri-Score du Nutella'],
+        welcomePrompt: 'Demande une série TV ou un Pokémon pour tester le rendu A2UI.',
+        sampleMessages: ['Parle-moi de Stranger Things', 'Stats de Dracaufeu'],
       },
       rootBlocks: [],
       decision: {
@@ -309,7 +383,7 @@ export const MISSIONS: MissionDefinition[] = [
         type: 'decision',
         confidenceThreshold: 0.72,
         uncertainMessage:
-          'Je sais chercher des séries TV et des Pokémon ! Dis-moi lequel tu préfères.',
+          'Je traite les demandes sur les séries TV et les Pokémon. Laquelle veux-tu tester ?',
         branches: [
           {
             id: 'branch-tv',
@@ -325,7 +399,7 @@ export const MISSIONS: MissionDefinition[] = [
               {
                 id: 'llm-tv',
                 type: 'llm',
-                persona: 'Critique ciné passionné et un peu taquin',
+                persona: 'Critique cinéma direct et précis',
                 thinkingLevel: 'minimal',
               },
               {
@@ -362,7 +436,7 @@ export const MISSIONS: MissionDefinition[] = [
               {
                 id: 'llm-poke',
                 type: 'llm',
-                persona: 'Professeur Pokémon enthousiaste',
+                persona: 'Analyste stratégique concis',
                 thinkingLevel: 'minimal',
               },
               {
@@ -391,11 +465,13 @@ export const MISSIONS: MissionDefinition[] = [
   },
   {
     id: 5,
-    title: 'Défi Architecte Solution',
-    subtitle: 'Mission 5 · Ton super-agent complet',
-    badge: 'Boss final',
-    goal: 'Combine au moins 2 API différentes, un routeur calibré, une gestion du doute et une interface A2UI, puis partage ton bot au tableau !',
-    hint: 'Utilise 3 branches (ex. Météo, Pokémon, Nutrition ou Séries), personnalise les tons LLM, vise 16/20 étoiles et clique sur « Partager au tableau ».',
+    title: 'Projet Architecte Solution',
+    subtitle: 'Mission 5 · Architecture complète & partage',
+    badge: 'Étape finale',
+    goal: 'Combine au moins 2 API différentes, un routeur calibré avec gestion du doute et une interface A2UI, puis partage ton agent au tableau.',
+    hint: 'Assemble 2 à 4 branches (Météo, Séries, Pokémon, Nutrition), vérifie ton Score Architecte et clique sur « Partager au tableau ».',
+    unlockedSummary: '+ Score d’Architecte (/20) · + Export JSON · + Partager au tableau',
+    capabilities: FULL_CAPABILITIES,
     checklist: [
       {
         id: 'm5-two-apis',
@@ -419,7 +495,7 @@ export const MISSIONS: MissionDefinition[] = [
       },
       {
         id: 'm5-a2ui',
-        label: 'Inclure une interface A2UI riche (Carte + Jauge ou Carrousel + Boutons)',
+        label: 'Inclure une interface A2UI complète (Carte/Carrousel + Jauge + Boutons)',
         check: (flow) =>
           getAllLeafBlocks(flow).some(
             (b) =>
@@ -432,17 +508,17 @@ export const MISSIONS: MissionDefinition[] = [
     ],
     solutionFlow: {
       id: 'mission-5-solution',
-      name: 'Super-Agent Multi-Services',
+      name: 'Agent Multi-Services',
       author: 'Exemple corrigé',
       input: {
         id: 'input-1',
         type: 'input',
-        welcomePrompt: 'Teste mes 3 super-pouvoirs : Météo, Pokémon ou Nutrition !',
+        welcomePrompt: 'Teste les 3 services : Météo, Pokémon ou Nutrition (ou une question hors sujet).',
         sampleMessages: [
           'Quel temps fait-il à Paris ?',
           'Montre-moi Dracaufeu',
-          'Nutri-Score des Prince de Lu',
-          'Tu aimes les licornes ?',
+          'Nutri-Score du Nutella',
+          'Quelle est la capitale de Mars ?',
         ],
       },
       rootBlocks: [],
@@ -451,7 +527,7 @@ export const MISSIONS: MissionDefinition[] = [
         type: 'decision',
         confidenceThreshold: 0.74,
         uncertainMessage:
-          'Oups, cette question dépasse mes spécialités ! Je peux vérifier la météo, analyser un Pokémon ou scanner le Nutri-Score d’un aliment.',
+          'Cette question sort de mes domaines configurés. Je peux vérifier la météo, consulter PokéAPI ou analyser un Nutri-Score.',
         branches: [
           {
             id: 'branch-weather',
@@ -467,7 +543,7 @@ export const MISSIONS: MissionDefinition[] = [
               {
                 id: 'llm-w',
                 type: 'llm',
-                persona: 'Présentateur météo dynamique et rassurant',
+                persona: 'Présentateur météo clair et factuel',
                 thinkingLevel: 'minimal',
               },
               {
@@ -504,7 +580,7 @@ export const MISSIONS: MissionDefinition[] = [
               {
                 id: 'llm-p',
                 type: 'llm',
-                persona: 'Coach dresseur stratégique',
+                persona: 'Analyste stratégique concis',
                 thinkingLevel: 'minimal',
               },
               {
@@ -541,7 +617,7 @@ export const MISSIONS: MissionDefinition[] = [
               {
                 id: 'llm-n',
                 type: 'llm',
-                persona: 'Coach sportif sympa et bienveillant',
+                persona: 'Coach sportif direct et pédagogue',
                 thinkingLevel: 'minimal',
               },
               {
@@ -571,7 +647,7 @@ export const MISSIONS: MissionDefinition[] = [
 ];
 
 /**
- * Bot de départ minimal pour que l'élève démarre sur un canevas propre à la Mission 1.
+ * Bot de départ minimal pour démarrer la Mission 1 sur un espace épuré.
  */
 export const STARTER_BOT_FLOW: BotFlow = {
   id: 'starter-bot',
@@ -580,8 +656,8 @@ export const STARTER_BOT_FLOW: BotFlow = {
   input: {
     id: 'input-1',
     type: 'input',
-    welcomePrompt: 'Écris un message ci-dessous pour tester ton bot.',
-    sampleMessages: ['Bonjour !', 'Il pleut à Brest ?'],
+    welcomePrompt: 'Envoie un message ci-dessous pour tester ton agent.',
+    sampleMessages: ['Bonjour !', 'Que sais-tu faire ?'],
   },
   rootBlocks: [
     {
@@ -589,7 +665,7 @@ export const STARTER_BOT_FLOW: BotFlow = {
       type: 'text',
       mode: 'static',
       template:
-        'Bonjour {{prenom}} ! Pour l’instant je ne sais dire que du texte simple. Essaie d’ajouter une Interface A2UI ou un Routeur Décision !',
+        'Bonjour {{prenom}} ! Je réponds pour l’instant en texte brut. Ajoute un bloc « Interface A2UI » pour créer une carte et des boutons.',
     },
   ],
   decision: null,

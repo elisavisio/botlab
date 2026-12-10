@@ -23,6 +23,7 @@ interface ChatSimulatorProps {
   studentName: string;
   messages: ChatMessage[];
   loading: boolean;
+  showUnderTheHood: boolean;
   onSendMessage: (message: string, fromA2UIButton?: boolean) => void;
   onResetChat: () => void;
   onInspectExecution: (execution: BotExecutionResult) => void;
@@ -33,6 +34,7 @@ export function ChatSimulator({
   studentName,
   messages,
   loading,
+  showUnderTheHood,
   onSendMessage,
   onResetChat,
   onInspectExecution,
@@ -88,7 +90,7 @@ export function ChatSimulator({
             </div>
             <div className="space-y-1">
               <div className="font-bold text-sm text-slate-900">
-                Prêt à tester, {studentName || 'Élève'} !
+                Prêt à tester, {studentName || 'Élève'}
               </div>
               <p className="text-xs text-slate-500">
                 {flow.input.welcomePrompt}
@@ -121,8 +123,8 @@ export function ChatSimulator({
                   </p>
                 )}
 
-                {/* Barre d'action Sous le capot + latence */}
-                {msg.execution && (
+                {/* Barre d'action Sous le capot (activée à partir de la Mission 2) */}
+                {msg.execution && showUnderTheHood && (
                   <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                     <span className="text-[10px] font-mono text-slate-400">
                       {msg.execution.metrics.totalLatencyMs} ms ·{' '}

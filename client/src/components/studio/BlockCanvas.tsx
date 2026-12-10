@@ -4,6 +4,7 @@ import {
   type BotFlow,
   type LeafBlock,
 } from '@shared/bot';
+import type { MissionCapabilities } from '@shared/missions';
 import {
   AlertTriangle,
   ArrowDown,
@@ -22,10 +23,15 @@ interface BlockCanvasProps {
   flow: BotFlow;
   traversedBlockIds: string[];
   selectedBranchId: string | null;
+  capabilities: MissionCapabilities;
+  stageBanner?: string;
   onChangeFlow: (next: BotFlow) => void;
 }
 
-function createDefaultLeaf(type: LeafBlock['type']): LeafBlock {
+function createDefaultLeaf(
+  type: LeafBlock['type'],
+  capabilities: MissionCapabilities,
+): LeafBlock {
   const id = `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
   switch (type) {
     case 'api':
@@ -39,38 +45,40 @@ function createDefaultLeaf(type: LeafBlock['type']): LeafBlock {
       return {
         id,
         type: 'llm',
-        persona: 'Coach sportif sympa',
+        persona: 'Neutre et concis',
         thinkingLevel: 'minimal',
       };
     case 'text':
       return {
         id,
         type: 'text',
-        mode: 'generated',
+        mode: capabilities.allowedBlockTypes.includes('api') ? 'generated' : 'static',
         template: 'Bonjour {{prenom}} !',
       };
-    case 'a2ui':
+    case 'a2ui': {
+      const isSimpleStage = !capabilities.allowA2UIDataSourceSwitch;
       return {
         id,
         type: 'a2ui',
-        dataSource: 'auto',
+        dataSource: isSimpleStage ? 'custom' : 'auto',
         components: {
           card: true,
           carousel: false,
-          gauge: true,
+          gauge: !isSimpleStage,
           actionButtons: true,
         },
-        customTitle: 'Bienvenue sur mon Bot !',
-        customSubtitle: 'Assistant interactif A2UI',
-        customDescription: 'Clique sur un bouton ou pose une question.',
+        customTitle: 'Bienvenue sur mon assistant BotLab',
+        customSubtitle: 'Interface structurée A2UI',
+        customDescription: 'Choisis une action ci-dessous ou pose directement ta question.',
         customBadge: 'A2UI v1',
-        customGaugeLabel: 'Énergie du bot',
-        customGaugeValue: 92,
+        customGaugeLabel: 'Score',
+        customGaugeValue: 90,
         customButtons: [
           { label: 'Météo à Brest', payload: 'Il pleut à Brest ?' },
           { label: 'Stats de Pikachu', payload: 'Stats de Pikachu' },
         ],
       };
+    }
   }
 }
 
@@ -106,7 +114,7 @@ function describeLeaf(block: LeafBlock): {
         subtitle:
           block.mode === 'static'
             ? block.template.slice(0, 68) || 'Message statique'
-            : 'Synthèse texte issue de l’API / LLM',
+            : 'Résultat texte issu de l’API / LLM',
         badge: block.mode === 'static' ? 'Statique' : 'Texte',
         colorClass: 'border-slate-300 bg-slate-50 text-slate-800',
         icon: MessageSquare,
@@ -136,9 +144,11 @@ export function BlockCanvas({
   flow,
   traversedBlockIds,
   selectedBranchId,
+  capabilities,
+  stageBanner,
   onChangeFlow,
 }: BlockCanvasProps) {
-  const [selected, setSelected] = useState<SelectedBlockRef | null>({ kind: 'input' });
+  const [selected, setSelected] = useState<SelectedBlockRef | null>(null);
   const [activeBranchTab, setActiveBranchTab] = useState<string>('');
 
   // Synchronise l'onglet de branche actif quand le routeur change ou qu'un message est exécuté
@@ -147,7 +157,11 @@ export function BlockCanvas({
       setActiveBranchTab('');
       return;
     }
-    if (selectedBranchId && (selectedBranchId === '__uncertain__' || flow.decision.branches.some((b) => b.id === selectedBranchId))) {
+    if (
+      selectedBranchId &&
+      (selectedBranchId === '__uncertain__' ||
+        flow.decision.branches.some((b) => b.id === selectedBranchId))
+    ) {
       setActiveBranchTab(selectedBranchId);
       return;
     }
@@ -161,7 +175,7 @@ export function BlockCanvas({
   }, [flow.decision, selectedBranchId, activeBranchTab]);
 
   const addRootLeaf = (type: LeafBlock['type']) => {
-    const leaf = createDefaultLeaf(type);
+    const leaf = createDefaultLeaf(type, capabilities);
     onChangeFlow({ ...flow, rootBlocks: [...flow.rootBlocks, leaf] });
     setSelected({ kind: 'rootLeaf', blockId: leaf.id });
   };
@@ -172,7 +186,7 @@ export function BlockCanvas({
       rootBlocks: flow.rootBlocks.filter((b) => b.id !== blockId),
     });
     if (selected?.kind === 'rootLeaf' && selected.blockId === blockId) {
-      setSelected({ kind: 'input' });
+      setSelected(null);
     }
   };
 
@@ -190,7 +204,7 @@ export function BlockCanvas({
         type: 'decision',
         confidenceThreshold: 0.75,
         uncertainMessage:
-          'Je ne suis pas assez sûr de ta demande. Peux-tu préciser ce que tu cherches ?',
+          'Ta demande n’est pas assez précise pour choisir une voie sans erreur. Peux-tu préciser ?',
         branches: [
           {
             id: b1Id,
@@ -214,13 +228,13 @@ export function BlockCanvas({
   const removeDecisionRouter = () => {
     onChangeFlow({ ...flow, decision: null });
     if (selected?.kind === 'decision' || selected?.kind === 'branchLeaf') {
-      setSelected({ kind: 'input' });
+      setSelected(null);
     }
   };
 
   const addBranchLeaf = (branchId: string, type: LeafBlock['type']) => {
     if (!flow.decision) return;
-    const leaf = createDefaultLeaf(type);
+    const leaf = createDefaultLeaf(type, capabilities);
     onChangeFlow({
       ...flow,
       decision: {
@@ -316,61 +330,88 @@ export function BlockCanvas({
     );
   };
 
-  const renderAddBar = (onAdd: (type: LeafBlock['type']) => void, allowRouter: boolean) => (
-    <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-      {allowRouter && !flow.decision && (
-        <button
-          id="btn-add-router"
-          type="button"
-          onClick={addDecisionRouter}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold cursor-pointer transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Routeur Décision</span>
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={() => onAdd('api')}
-        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-800 text-xs font-bold cursor-pointer transition-colors"
-      >
-        <Plus className="w-3.5 h-3.5" />
-        <span>Appel API</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => onAdd('llm')}
-        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-sky-200 bg-white hover:bg-sky-50 text-sky-800 text-xs font-bold cursor-pointer transition-colors"
-      >
-        <Plus className="w-3.5 h-3.5" />
-        <span>Cerveau LLM</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => onAdd('text')}
-        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
-      >
-        <Plus className="w-3.5 h-3.5" />
-        <span>Texte</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => onAdd('a2ui')}
-        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-800 text-xs font-bold cursor-pointer transition-colors"
-      >
-        <Plus className="w-3.5 h-3.5" />
-        <span>Interface A2UI</span>
-      </button>
-    </div>
-  );
+  /**
+   * N'affiche STRICTEMENT que les types de blocs activés par la mission en cours
+   * pour garder un studio lisible et éviter la surcharge visuelle.
+   */
+  const renderAddBar = (onAdd: (type: LeafBlock['type']) => void, allowRouter: boolean) => {
+    const allowed = capabilities.allowedBlockTypes;
+    return (
+      <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+        {allowRouter && !flow.decision && allowed.includes('decision') && (
+          <button
+            id="btn-add-router"
+            type="button"
+            onClick={addDecisionRouter}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold cursor-pointer transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Routeur Décision</span>
+          </button>
+        )}
+        {allowed.includes('api') && (
+          <button
+            id="btn-add-api"
+            type="button"
+            onClick={() => onAdd('api')}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-800 text-xs font-bold cursor-pointer transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Appel API</span>
+          </button>
+        )}
+        {allowed.includes('llm') && (
+          <button
+            id="btn-add-llm"
+            type="button"
+            onClick={() => onAdd('llm')}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-sky-200 bg-white hover:bg-sky-50 text-sky-800 text-xs font-bold cursor-pointer transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Cerveau LLM</span>
+          </button>
+        )}
+        {allowed.includes('a2ui') && (
+          <button
+            id="btn-add-a2ui"
+            type="button"
+            onClick={() => onAdd('a2ui')}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-800 text-xs font-bold cursor-pointer transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Interface A2UI</span>
+          </button>
+        )}
+        {allowed.includes('text') && (
+          <button
+            id="btn-add-text"
+            type="button"
+            onClick={() => onAdd('text')}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Texte</span>
+          </button>
+        )}
+      </div>
+    );
+  };
 
   const activeBranch = flow.decision?.branches.find((b) => b.id === activeBranchTab);
 
   return (
     <section className="flex-1 min-w-0 bg-slate-50 flex flex-col overflow-hidden">
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-        {/* Arbre visuel du Bot */}
         <div className="max-w-2xl mx-auto space-y-2.5">
+          {stageBanner && (
+            <div className="rounded-xl bg-white border border-slate-200 px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-slate-800">{stageBanner}</span>
+              <span className="text-[11px] text-slate-500">
+                Clique sur un bloc pour le régler
+              </span>
+            </div>
+          )}
+
           {/* 1. Bloc Entrée Utilisateur */}
           <div
             onClick={() => setSelected({ kind: 'input' })}
@@ -395,10 +436,10 @@ export function BlockCanvas({
                 </div>
                 <div>
                   <div className="font-extrabold text-xs text-slate-900">
-                    1. Entrée Utilisateur · {flow.name}
+                    Entrée Utilisateur · {flow.name}
                   </div>
                   <div className="text-[11px] text-slate-500">
-                    Point de départ : chaque message du chat arrive ici
+                    Point de départ : chaque message envoyé dans le chat arrive ici
                   </div>
                 </div>
               </div>
@@ -423,7 +464,7 @@ export function BlockCanvas({
             </div>
           ))}
 
-          {/* Barre d'ajout si pas de routeur (ou pour ajouter avant) */}
+          {/* Barre d'ajout si pas de routeur */}
           {!flow.decision && (
             <div className="space-y-2">
               <div className="flex justify-center text-slate-300">
@@ -431,7 +472,7 @@ export function BlockCanvas({
               </div>
               <div className="rounded-xl border border-dashed border-slate-300 bg-white/80 p-3 space-y-2">
                 <div className="text-center text-[11px] font-bold text-slate-500">
-                  Ajouter un bloc au flux de ton bot
+                  Ajouter un bloc disponible pour cette étape
                 </div>
                 {renderAddBar(addRootLeaf, true)}
               </div>
@@ -471,7 +512,7 @@ export function BlockCanvas({
                         Routeur Décision (gemini-decision-1)
                       </div>
                       <div className="text-[11px] text-amber-900">
-                        {flow.decision.branches.length} branches · Seuil de confiance :{' '}
+                        {flow.decision.branches.length} branches · Seuil :{' '}
                         <strong className="font-mono">
                           {Math.round(flow.decision.confidenceThreshold * 100)} %
                         </strong>
@@ -497,7 +538,7 @@ export function BlockCanvas({
                   </div>
                 </div>
 
-                {/* Onglets visuels des branches + branche automatique "Pas sûr" */}
+                {/* Onglets des branches + voie de sécurité "Pas sûr" */}
                 <div
                   className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-amber-200/80"
                   onClick={(e) => e.stopPropagation()}
@@ -554,11 +595,11 @@ export function BlockCanvas({
                   >
                     <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-900">
                       <AlertTriangle className="w-4 h-4 text-amber-600" />
-                      <span>Branche automatique anti-hallucination</span>
+                      <span>Voie de sécurité anti-hallucination</span>
                     </div>
                     <p className="text-xs text-amber-900/90">
-                      Déclenchée dès que la confiance est sous{' '}
-                      <strong>{Math.round(flow.decision.confidenceThreshold * 100)} %</strong> :
+                      Déclenchée sous{' '}
+                      <strong>{Math.round(flow.decision.confidenceThreshold * 100)} %</strong> de confiance :
                     </p>
                     <div className="rounded-lg bg-white border border-amber-200 px-3 py-2 text-xs text-slate-700 italic">
                       « {flow.decision.uncertainMessage} »
@@ -602,11 +643,12 @@ export function BlockCanvas({
           )}
         </div>
 
-        {/* Inspecteur de bloc intégré proprement sous le graphe */}
-        <div className="max-w-2xl mx-auto pt-2">
+        {/* Inspecteur de bloc affiché sous le flux */}
+        <div className="max-w-2xl mx-auto pt-1">
           <BlockInspector
             flow={flow}
             selected={selected}
+            capabilities={capabilities}
             onChangeFlow={onChangeFlow}
           />
         </div>

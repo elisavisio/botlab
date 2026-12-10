@@ -352,7 +352,7 @@ export function computeArchitectScore(flow: BotFlow): ArchitectScore {
   creativity = Math.min(5, creativity);
 
   const badges: string[] = [];
-  if (hasDecision) badges.push('Aiguilleur 0-token');
+  if (hasDecision) badges.push('Routeur 0-token');
   if (apiProviders.size >= 2) badges.push('Multi-API connecté');
   if (hasRichA2UI) badges.push('Designer A2UI');
   if (llmBlocks.length > 0) badges.push('Voix personnalisée');
