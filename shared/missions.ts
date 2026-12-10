@@ -62,6 +62,17 @@ function getAllLeafBlocks(flow: BotFlow) {
   ];
 }
 
+function branchHasResponse(blocks: BotFlow['rootBlocks']): boolean {
+  return blocks.some(
+    (b) =>
+      b.type === 'a2ui' ||
+      (b.type === 'text' &&
+        (b.mode === 'generated' ||
+          b.template.trim().length > 0 ||
+          (b.suggestions?.length ?? 0) > 0)),
+  );
+}
+
 export const DEFAULT_BOT_NAME = 'Mon Bot';
 export const DEFAULT_WELCOME_PROMPT = 'Écris un message ci-dessous pour tester ton bot.';
 
@@ -169,8 +180,8 @@ export const MISSIONS: MissionDefinition[] = [
     title: 'Le routeur de décision',
     subtitle: 'Mission 2 · Aiguillage et seuil de confiance',
     badge: 'Étape 2',
-    goal: 'Ajoute le Routeur Décision (gemini-decision-1) avec 2 branches, règle le seuil de confiance pour détecter une phrase ambiguë, puis ouvre « Voir sous le capot ».',
-    hint: 'Ajoute « + Routeur Décision », règle le seuil vers 75 %, place un bloc Texte dans chaque branche, envoie « Ça va ? » et clique sur « Voir sous le capot ».',
+    goal: 'Ajoute le Routeur Décision (gemini-decision-1) avec 2 branches, place une Réponse Texte dans chaque branche, règle le seuil de confiance pour détecter une phrase ambiguë, puis ouvre « Voir sous le capot ».',
+    hint: 'Ajoute « + Routeur Décision », règle le seuil vers 75 %, place un bloc Texte rempli dans chaque branche, envoie « Ça va ? » et clique sur « Voir sous le capot ».',
     unlockedSummary: '+ Routeur Décision (0 token sortie) · + Voir sous le capot',
     capabilities: {
       allowedBlockTypes: ['decision', 'text'],
@@ -188,6 +199,14 @@ export const MISSIONS: MissionDefinition[] = [
         label: 'Ajouter un Routeur Décision avec au moins 2 branches',
         check: (flow) =>
           flow.decision !== null && flow.decision.branches.length >= 2,
+      },
+      {
+        id: 'm2-branch-blocks',
+        label: 'Placer une réponse non vide dans chaque branche du routeur',
+        check: (flow) =>
+          flow.decision !== null &&
+          flow.decision.branches.length >= 2 &&
+          flow.decision.branches.every((br) => branchHasResponse(br.blocks)),
       },
       {
         id: 'm2-uncertain',
@@ -286,8 +305,16 @@ export const MISSIONS: MissionDefinition[] = [
     checklist: [
       {
         id: 'm3-api-block',
-        label: 'Ajouter un bloc Appel API dans une branche',
-        check: (flow) => getAllLeafBlocks(flow).some((b) => b.type === 'api'),
+        label: 'Ajouter un bloc Appel API et une réponse dans une branche',
+        check: (flow) => {
+          const scopes = flow.decision
+            ? flow.decision.branches.map((br) => br.blocks)
+            : [flow.rootBlocks];
+          return scopes.some(
+            (blocks) =>
+              blocks.some((b) => b.type === 'api') && branchHasResponse(blocks),
+          );
+        },
       },
       {
         id: 'm3-api-test',
