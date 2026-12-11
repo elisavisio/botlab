@@ -171,7 +171,7 @@ export function App() {
       })
       .catch(() => {
         setServerConfig({
-          version: '1.4.4',
+          version: '1.5.0',
           pinRequired: false,
           presenterPinRequired: false,
           demoMode: true,

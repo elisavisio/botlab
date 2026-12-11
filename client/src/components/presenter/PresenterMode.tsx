@@ -25,7 +25,10 @@ import { MISSIONS } from '@shared/missions';
 import type { ServerConfig } from '../../lib/api';
 import { LiveDemoA2UI } from './LiveDemoA2UI';
 import { LiveDemoRouter } from './LiveDemoRouter';
-import { RailwaySwitchDiagram } from './RailwaySwitchDiagram';
+import {
+  RailwaySwitchDiagram,
+  type UnderstandingEra,
+} from './RailwaySwitchDiagram';
 
 interface PresenterModeProps {
   serverConfig: ServerConfig | null;
@@ -41,6 +44,7 @@ export function PresenterMode({
   onLaunchDemoStudio,
 }: PresenterModeProps) {
   const [slideIndex, setSlideIndex] = useState(0);
+  const [slide4Era, setSlide4Era] = useState<UnderstandingEra>('rules');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const mainRef = useRef<HTMLElement | null>(null);
 
@@ -342,46 +346,141 @@ export function PresenterMode({
             </div>
           )}
 
-          {/* SLIDE 4 — Avant vs 2026 + Schéma ferroviaire interactif */}
+          {/* SLIDE 4 — Avant vs 2026 + Schéma interactif 3 époques */}
           {slideIndex === 3 && (
             <div className="space-y-3.5">
-              <div className="space-y-1">
-                <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
-                  Slide 4 · L’évolution de la compréhension
-                </p>
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
-                  Comment un bot comprend et oriente une demande ?
-                </h1>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div className="space-y-1">
+                  <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
+                    Slide 4 · L’évolution de la compréhension
+                  </p>
+                  <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+                    Comment un bot comprend et oriente une demande ?
+                  </h1>
+                </div>
+                <span className="text-xs sm:text-sm font-semibold text-slate-500">
+                  Cliquez sur une époque ci-dessous pour comparer son schéma en direct
+                </span>
               </div>
 
               <div className="grid md:grid-cols-3 gap-3.5">
-                <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-1">
-                  <span className="text-xs font-mono font-bold text-slate-400">2010 · MOTS-CLÉS</span>
-                  <h2 className="text-lg font-extrabold text-slate-900">Règles rigides</h2>
-                  <p className="text-sm text-slate-600 leading-snug">
-                    Cherche des mots exacts (« horaires » + « piscine »). Dès qu’on reformule, le bot échoue.
+                <button
+                  id="slide4-era-rules"
+                  type="button"
+                  onClick={() => setSlide4Era('rules')}
+                  className={`text-left rounded-2xl p-4 space-y-1 transition-all cursor-pointer border-2 ${
+                    slide4Era === 'rules'
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-offset-2 ring-slate-900/30'
+                      : 'bg-white text-slate-900 border-slate-200 hover:border-slate-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-xs font-mono font-bold ${
+                        slide4Era === 'rules' ? 'text-amber-300' : 'text-slate-400'
+                      }`}
+                    >
+                      1 · 2010 · MOTS-CLÉS
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        slide4Era === 'rules'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {slide4Era === 'rules' ? 'Affiché' : 'Tester'}
+                    </span>
+                  </div>
+                  <h2 className="text-lg font-extrabold">Règles rigides</h2>
+                  <p
+                    className={`text-sm leading-snug ${
+                      slide4Era === 'rules' ? 'text-slate-200' : 'text-slate-600'
+                    }`}
+                  >
+                    Cherche des mots exacts (« météo », « série »). Dès qu’on reformule, le bot échoue.
                   </p>
-                </div>
+                </button>
 
-                <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-1">
-                  <span className="text-xs font-mono font-bold text-sky-600">2018 · APPRENTISSAGE PAR EXEMPLES</span>
-                  <h2 className="text-lg font-extrabold text-slate-900">Intentions + Données clés</h2>
-                  <p className="text-sm text-slate-600 leading-snug">
-                    Détecte l’objectif et les informations utiles, mais exige des centaines d’exemples préparés à la main.
+                <button
+                  id="slide4-era-examples"
+                  type="button"
+                  onClick={() => setSlide4Era('examples')}
+                  className={`text-left rounded-2xl p-4 space-y-1 transition-all cursor-pointer border-2 ${
+                    slide4Era === 'examples'
+                      ? 'bg-sky-700 text-white border-sky-700 shadow-md ring-2 ring-offset-2 ring-sky-500/30'
+                      : 'bg-white text-slate-900 border-slate-200 hover:border-sky-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-xs font-mono font-bold ${
+                        slide4Era === 'examples' ? 'text-sky-200' : 'text-sky-600'
+                      }`}
+                    >
+                      2 · 2018 · PAR EXEMPLES
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        slide4Era === 'examples'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-sky-50 text-sky-700'
+                      }`}
+                    >
+                      {slide4Era === 'examples' ? 'Affiché' : 'Tester'}
+                    </span>
+                  </div>
+                  <h2 className="text-lg font-extrabold">Apprentissage par exemples</h2>
+                  <p
+                    className={`text-sm leading-snug ${
+                      slide4Era === 'examples' ? 'text-sky-50' : 'text-slate-600'
+                    }`}
+                  >
+                    Repère l’objectif et les données clés, mais exige des centaines d’exemples préparés à la main.
                   </p>
-                </div>
+                </button>
 
-                <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-1 shadow-xs">
-                  <span className="text-xs font-mono font-bold text-emerald-400">2026 · ARCHITECTURE HYBRIDE</span>
+                <button
+                  id="slide4-era-decision"
+                  type="button"
+                  onClick={() => setSlide4Era('decision')}
+                  className={`text-left rounded-2xl p-4 space-y-1 transition-all cursor-pointer border-2 ${
+                    slide4Era === 'decision'
+                      ? 'bg-emerald-700 text-white border-emerald-700 shadow-md ring-2 ring-offset-2 ring-emerald-500/30'
+                      : 'bg-white text-slate-900 border-slate-200 hover:border-emerald-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-xs font-mono font-bold ${
+                        slide4Era === 'decision' ? 'text-emerald-200' : 'text-emerald-600'
+                      }`}
+                    >
+                      3 · 2026 · MODÈLE DE DÉCISION
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        slide4Era === 'decision'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-emerald-50 text-emerald-700'
+                      }`}
+                    >
+                      {slide4Era === 'decision' ? 'Affiché' : 'Tester'}
+                    </span>
+                  </div>
                   <h2 className="text-lg font-extrabold">Aiguillage IA + Rédacteur léger</h2>
-                  <p className="text-sm text-slate-200 leading-snug">
-                    Un <strong>modèle de décision</strong> oriente en ~200 ms sans écrire de texte, puis une IA générative rédige seulement si besoin.
+                  <p
+                    className={`text-sm leading-snug ${
+                      slide4Era === 'decision' ? 'text-emerald-50' : 'text-slate-600'
+                    }`}
+                  >
+                    Comprend le sens en ~200 ms sans écrire de texte, gère le doute, puis rédige seulement si besoin.
                   </p>
-                </div>
+                </button>
               </div>
 
-              {/* Introduction interactive visuelle du concept d'aiguillage ferroviaire */}
-              <RailwaySwitchDiagram />
+              {/* Schéma interactif synchronisé avec l'époque sélectionnée */}
+              <RailwaySwitchDiagram era={slide4Era} />
             </div>
           )}
 
