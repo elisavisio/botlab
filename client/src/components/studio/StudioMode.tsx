@@ -703,16 +703,30 @@ export function StudioMode({
           completedTurns={messages.filter((m) => m.role === 'user').length}
           capabilities={capabilities}
           stageBanner={
-            isPresenterDemo
-              ? 'Mode Animateur · Tous les blocs débloqués'
-              : isFreeMode
-                ? 'Mode libre · Crée ton propre bot'
-                : `Mission ${activeMission.id} · ${activeMission.title}`
+            inspectedSubmission
+              ? `Crash-test · « ${inspectedSubmission.botName} » (${inspectedSubmission.author})`
+              : isPresenterDemo
+                ? `Mode Animateur · Mission ${activeMission.id} (tous les blocs débloqués)`
+                : isFreeMode
+                  ? 'Mode libre · Crée ton propre bot'
+                  : `Mission ${activeMission.id} · ${activeMission.title}`
           }
-          resetStageLabel={isFreeMode ? 'Nouveau bot vierge' : undefined}
+          resetStageLabel={
+            inspectedSubmission
+              ? 'Revenir au bot soumis'
+              : isFreeMode || (isPresenterDemo && activeMission.id === 5)
+                ? 'Recommencer (bot vierge)'
+                : 'Recommencer l’étape'
+          }
           onResetStage={
-            isPresenterDemo
-              ? undefined
+            inspectedSubmission
+              ? () => {
+                  setFlow(structuredClone(inspectedSubmission.flow));
+                  setMessages([]);
+                  setLastExecution(null);
+                  setInspectedExecution(null);
+                  showToast('Bot remis dans son état soumis par l’élève.');
+                }
               : isFreeMode
                 ? handleResetFreeBot
                 : () => handleResetMission(activeMission.id)
