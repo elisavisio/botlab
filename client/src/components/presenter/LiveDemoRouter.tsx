@@ -100,7 +100,7 @@ export function LiveDemoRouter() {
         <div className="rounded-2xl bg-slate-50 border border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-slate-700">
             <SlidersHorizontal className="w-5 h-5 text-amber-600" />
-            <span>Seuil de confiance anti-hallucination</span>
+            <span>Seuil de confiance (éviter d’inventer)</span>
           </div>
           <div className="flex items-center gap-3 flex-1 max-w-xs">
             <input
@@ -142,17 +142,17 @@ export function LiveDemoRouter() {
                 )}
                 <div>
                   <div className="text-xs font-bold uppercase tracking-wide opacity-75">
-                    Décision gemini-decision-1
+                    Verdict du Modèle de décision
                   </div>
                   <div className="text-base sm:text-lg font-extrabold">
                     {isUncertainAtCurrentThreshold
-                      ? `Confiance insuffisante (${Math.round(decision.confidence * 100)} % < ${Math.round(threshold * 100)} %) → Voie de sécurité (précision)`
+                      ? `Confiance insuffisante (${Math.round(decision.confidence * 100)} % < ${Math.round(threshold * 100)} %) → Demande de précision`
                       : `Voie choisie : ${decision.topBranchName} (${Math.round(decision.confidence * 100)} %)`}
                   </div>
                 </div>
               </div>
               <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-white/80 border border-black/10 shrink-0">
-                {decision.mode === 'live' ? 'API LIVE' : 'DÉMO LOCALE'}
+                {decision.mode === 'live' ? 'EN DIRECT' : 'DÉMO LOCALE'}
               </span>
             </div>
 
@@ -193,32 +193,32 @@ export function LiveDemoRouter() {
         )}
       </div>
 
-      {/* Zone droite : Vitesse, 0 token de sortie & Comparaison coût 100 000 requêtes */}
+      {/* Zone droite : Vitesse, 0 texte généré & Comparaison coût 100 000 requêtes */}
       <div className="lg:col-span-5 flex flex-col gap-5">
         <div className="grid grid-cols-2 gap-4">
           <div className="rounded-3xl bg-white border border-slate-200 p-5">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-500">
               <Zap className="w-5 h-5 text-amber-500" />
-              <span>Latence</span>
+              <span>Temps de réponse</span>
             </div>
             <div className="text-4xl font-extrabold font-mono text-slate-900 mt-2">
               {decision ? `${decision.latencyMs} ms` : '—'}
             </div>
             <div className="text-sm text-slate-500 mt-1">
-              1 seul passage (sans génération mot à mot)
+              1 seul passage (sans écriture mot à mot)
             </div>
           </div>
 
           <div className="rounded-3xl bg-white border border-slate-200 p-5">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-500">
               <Gauge className="w-5 h-5 text-emerald-600" />
-              <span>Tokens de sortie</span>
+              <span>Texte généré</span>
             </div>
             <div className="text-4xl font-extrabold font-mono text-emerald-600 mt-2">
               0
             </div>
             <div className="text-sm text-slate-500 mt-1">
-              Aucun texte JSON à générer ni parser
+              0 token de sortie : choisit directement une voie
             </div>
           </div>
         </div>
@@ -240,7 +240,7 @@ export function LiveDemoRouter() {
           <div className="space-y-4">
             <div className="space-y-1.5">
               <div className="flex justify-between text-sm sm:text-base font-semibold">
-                <span className="text-emerald-300">gemini-decision-1 (0 token sortie)</span>
+                <span className="text-emerald-300">Modèle de décision (0 texte généré)</span>
                 <span className="font-mono font-bold">
                   {comp ? `${comp.decisionEur.toFixed(2)} €` : '—'}
                 </span>
@@ -252,7 +252,7 @@ export function LiveDemoRouter() {
 
             <div className="space-y-1.5">
               <div className="flex justify-between text-sm sm:text-base font-semibold">
-                <span className="text-sky-300">gemini-3.5-flash-lite (génératif)</span>
+                <span className="text-sky-300">IA générative légère (Flash-Lite)</span>
                 <span className="font-mono font-bold">
                   {comp ? `${comp.flashLiteEur.toFixed(2)} €` : '—'}
                 </span>
@@ -264,7 +264,7 @@ export function LiveDemoRouter() {
 
             <div className="space-y-1.5">
               <div className="flex justify-between text-sm sm:text-base font-semibold">
-                <span className="text-rose-300">Gros LLM classique (chat complet)</span>
+                <span className="text-rose-300">Grosse IA générative (chat complet)</span>
                 <span className="font-mono font-bold">
                   {comp ? `${comp.classicLlmEur.toFixed(2)} €` : '—'}
                 </span>
@@ -276,7 +276,7 @@ export function LiveDemoRouter() {
           </div>
 
           <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-            On réserve les modèles génératifs aux tâches de rédaction : le modèle de décision assure le routage en quelques millisecondes.
+            On réserve les modèles génératifs aux tâches de rédaction : le modèle de décision assure l’orientation en quelques millisecondes.
           </p>
         </div>
       </div>

@@ -255,10 +255,10 @@ export function BlockInspector({
           <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3 space-y-1">
             <div className="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
               <Code2 className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Branches programmatiques (0 token · 1 ms)</span>
+              <span>Branches programmatiques (0 texte généré · 1 ms)</span>
             </div>
             <p className="text-[11px] text-indigo-900 leading-relaxed">
-              Le bot compare le message aux <strong>mots-clés exacts</strong> de chaque branche. Rapide et prévisible, mais échoue si l’utilisateur reformule sa phrase. Bascule sur <strong>Modèle de décision (IA)</strong> pour comprendre le langage naturel !
+              Le bot compare le message aux <strong>mots-clés exacts</strong> de chaque branche. Rapide et prévisible, mais échoue si l’utilisateur reformule sa phrase. Bascule sur <strong>Modèle de décision (IA)</strong> pour comprendre le sens des phrases !
             </p>
           </div>
         ) : (
@@ -267,7 +267,7 @@ export function BlockInspector({
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600" />
-                <span>Seuil de confiance minimum (gemini-decision-1)</span>
+                <span>Seuil de confiance minimum (Modèle de décision)</span>
               </label>
               <span className="font-mono text-sm font-extrabold text-amber-700">
                 {Math.round(decision.confidenceThreshold * 100)} %
@@ -587,13 +587,13 @@ export function BlockInspector({
     );
   }
 
-  // 4. Inspecteur : Cerveau LLM (gemini-3.5-flash-lite)
+  // 4. Inspecteur : Rédacteur IA (IA générative légère)
   if (leaf.type === 'llm') {
     return (
       <div className="rounded-2xl border border-sky-200 bg-white p-4 shadow-xs space-y-3">
         <div className="flex items-center gap-2 text-sky-700 font-extrabold text-xs uppercase tracking-wider">
           <Brain className="w-4 h-4" />
-          <span>Configuration · Cerveau LLM (gemini-3.5-flash-lite)</span>
+          <span>Configuration · Rédacteur IA (IA générative légère)</span>
         </div>
 
         <div>
@@ -631,7 +631,7 @@ export function BlockInspector({
         {capabilities.allowLlmThinkingSwitch && (
           <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
             <span className="text-xs font-bold text-slate-700">
-              Niveau de réflexion (Thinking)
+              Niveau de réflexion
             </span>
             <div className="inline-flex rounded-lg bg-slate-200 p-0.5">
               {(['minimal', 'low'] as const).map((lvl) => (
@@ -649,7 +649,7 @@ export function BlockInspector({
                       : 'text-slate-600'
                   }`}
                 >
-                  {lvl === 'minimal' ? 'Minimal (plus sobre)' : 'Low (plus détaillé)'}
+                  {lvl === 'minimal' ? 'Rapide (plus sobre)' : 'Approfondi (plus détaillé)'}
                 </button>
               ))}
             </div>
@@ -932,7 +932,7 @@ export function BlockInspector({
           </div>
         ) : (
           <p className="text-xs text-slate-600 bg-slate-50 rounded-lg p-2.5 border border-slate-200">
-            Ce bloc affichera automatiquement le résultat de l’API ou du Cerveau LLM placé juste avant.
+            Ce bloc affichera automatiquement le résultat de l’API ou du Rédacteur IA placé juste avant.
           </p>
         )}
 
@@ -1238,9 +1238,9 @@ export function BlockInspector({
     };
 
     const ALL_A2UI_CATALOG = [
-      { key: 'card', label: 'Carte (Card)', desc: 'Image, titre, badges' },
+      { key: 'card', label: 'Carte', desc: 'Image, titre, badges' },
       { key: 'carousel', label: 'Carrousel', desc: 'Cartes défilables' },
-      { key: 'gauge', label: 'Jauge (Gauge)', desc: 'Score / Nutri-Score' },
+      { key: 'gauge', label: 'Jauge', desc: 'Score / Nutri-Score' },
       { key: 'actionButtons', label: 'Boutons d’action', desc: 'Suggestions cliquables' },
     ] as const;
 
@@ -1256,7 +1256,7 @@ export function BlockInspector({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-rose-700 font-extrabold text-xs uppercase tracking-wider">
             <LayoutGrid className="w-4 h-4" />
-            <span>Configuration · Interface A2UI (100 % visuel)</span>
+            <span>Configuration · Interface standardisée (composants réutilisables)</span>
           </div>
 
           {capabilities.allowA2UIDataSourceSwitch && (
@@ -1274,7 +1274,7 @@ export function BlockInspector({
                     : 'text-slate-600'
                 }`}
               >
-                Relier aux données API / LLM
+                Relier aux données API / IA
               </button>
               <button
                 type="button"
@@ -1295,10 +1295,10 @@ export function BlockInspector({
           )}
         </div>
 
-        {/* Catalogue filtré des composants A2UI */}
+        {/* Catalogue filtré des composants standardisés */}
         <div>
           <span className="block text-xs font-bold text-slate-700 mb-2">
-            Composants A2UI à afficher :
+            Composants réutilisables à afficher :
           </span>
           <div
             className={`grid gap-2 ${

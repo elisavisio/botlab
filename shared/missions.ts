@@ -430,12 +430,12 @@ export const MISSIONS: MissionDefinition[] = [
   },
   {
     id: 4,
-    title: 'Cerveau LLM puis Interface A2UI',
-    subtitle: 'Mission 4 · Synthèse IA et composants A2UI',
+    title: 'Rédacteur IA & Interface standardisée',
+    subtitle: 'Mission 4 · Synthèse IA et composants réutilisables',
     badge: 'Étape 4',
-    goal: 'Ajoute d’abord un bloc Cerveau LLM pour rédiger un court commentaire, puis découvre A2UI en remplaçant le texte brut par des composants visuels (Carte + Jauge ou Carrousel + Boutons).',
-    hint: 'Dans ta branche API, ajoute « + Cerveau LLM » (choisis un rôle), puis ajoute « + Interface A2UI » avec au moins 2 composants cochés.',
-    unlockedSummary: '+ Cerveau LLM (gemini-3.5-flash-lite) · + Interface A2UI complète',
+    goal: 'Ajoute d’abord un bloc Rédacteur IA pour écrire un court commentaire, puis remplace le texte brut par une Interface standardisée (Carte + Jauge ou Carrousel + Boutons réutilisables).',
+    hint: 'Dans ta branche API, ajoute « + Rédacteur IA » (choisis un rôle), puis ajoute « + Interface » avec au moins 2 composants cochés.',
+    unlockedSummary: '+ Rédacteur IA · + Composants d’interface standardisés',
     capabilities: {
       allowedBlockTypes: ['decision', 'api', 'llm', 'a2ui', 'text', 'image', 'video'],
       a2uiComponents: ['card', 'carousel', 'gauge', 'actionButtons'],
@@ -449,12 +449,12 @@ export const MISSIONS: MissionDefinition[] = [
     checklist: [
       {
         id: 'm4-llm',
-        label: 'Ajouter un bloc Cerveau LLM (gemini-3.5-flash-lite)',
+        label: 'Ajouter un bloc Rédacteur IA pour commenter les données',
         check: (flow) => getAllLeafBlocks(flow).some((b) => b.type === 'llm'),
       },
       {
         id: 'm4-a2ui-rich',
-        label: 'Remplacer le texte brut par une Interface A2UI (au moins 2 composants)',
+        label: 'Remplacer le texte brut par une Interface standardisée (au moins 2 composants)',
         check: (flow) =>
           getAllLeafBlocks(flow).some(
             (b) =>
@@ -468,7 +468,7 @@ export const MISSIONS: MissionDefinition[] = [
       },
       {
         id: 'm4-click-button',
-        label: 'Tester l’affichage A2UI et cliquer sur un bouton d’action',
+        label: 'Tester l’affichage en composants et cliquer sur un bouton d’action',
         check: (flow, progress) =>
           getAllLeafBlocks(flow).some((b) => b.type === 'a2ui') &&
           (progress.clickedA2UIButton ||
@@ -482,7 +482,7 @@ export const MISSIONS: MissionDefinition[] = [
       input: {
         id: 'input-1',
         type: 'input',
-        welcomePrompt: 'Ajoute un Cerveau LLM puis une Interface A2UI dans une branche.',
+        welcomePrompt: 'Ajoute un Rédacteur IA puis une Interface standardisée dans une branche.',
         sampleMessages: ['Parle-moi de Stranger Things', 'Stats de Dracaufeu'],
       },
       rootBlocks: [],
@@ -524,12 +524,12 @@ export const MISSIONS: MissionDefinition[] = [
     },
     solutionFlow: {
       id: 'mission-4-solution',
-      name: 'Agent Séries & Pokémon A2UI',
+      name: 'Agent Séries & Pokémon',
       author: 'Exemple corrigé',
       input: {
         id: 'input-1',
         type: 'input',
-        welcomePrompt: 'Demande une série TV ou un Pokémon pour tester le rendu A2UI.',
+        welcomePrompt: 'Demande une série TV ou un Pokémon pour voir les composants d’interface.',
         sampleMessages: ['Parle-moi de Stranger Things', 'Stats de Dracaufeu'],
       },
       rootBlocks: [],
@@ -623,7 +623,7 @@ export const MISSIONS: MissionDefinition[] = [
     title: 'Projet Architecte Solution',
     subtitle: 'Mission 5 · Architecture complète & partage',
     badge: 'Étape finale',
-    goal: 'Combine au moins 2 API différentes, un routeur calibré avec gestion du doute et une interface A2UI, puis partage ton agent au tableau.',
+    goal: 'Combine au moins 2 API différentes, un aiguillage IA calibré avec gestion du doute et une Interface standardisée, puis partage ton agent au tableau.',
     hint: 'Assemble 2 à 4 branches (Météo, Séries, Pokémon, Nutrition), vérifie ton Score Architecte et clique sur « Partager au tableau ».',
     unlockedSummary: '+ Score d’Architecte (/20) · + Export JSON · + Partager au tableau',
     capabilities: FULL_CAPABILITIES,
@@ -642,7 +642,7 @@ export const MISSIONS: MissionDefinition[] = [
       },
       {
         id: 'm5-router-calibrated',
-        label: 'Configurer un routeur calibré (seuil entre 65 % et 90 %)',
+        label: 'Configurer un aiguillage calibré (seuil entre 65 % et 90 %)',
         check: (flow) =>
           flow.decision !== null &&
           flow.decision.confidenceThreshold >= 0.65 &&
@@ -650,7 +650,7 @@ export const MISSIONS: MissionDefinition[] = [
       },
       {
         id: 'm5-a2ui',
-        label: 'Inclure une interface A2UI complète (Carte/Carrousel + Jauge + Boutons)',
+        label: 'Inclure une Interface standardisée complète (Carte/Carrousel + Jauge + Boutons)',
         check: (flow) =>
           getAllLeafBlocks(flow).some(
             (b) =>

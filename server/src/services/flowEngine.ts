@@ -76,14 +76,14 @@ export function buildValidatedA2UIPayload(params: {
       components.push({
         type: 'card',
         title: replaceVars(block.customTitle || 'Bienvenue sur BotLab !').slice(0, 120),
-        subtitle: replaceVars(block.customSubtitle || 'Assistant interactif A2UI').slice(0, 160),
+        subtitle: replaceVars(block.customSubtitle || 'Composants d’interface standardisés').slice(0, 160),
         description: replaceVars(
           block.customDescription ||
-            'Je réponds avec des composants natifs sécurisés plutôt que des murs de texte.',
+            'Je réponds avec des composants réutilisables vérifiés plutôt que des murs de texte.',
         ).slice(0, 420),
         badges: block.customBadge.trim()
           ? [{ label: block.customBadge.trim().slice(0, 40), tone: 'info' }]
-          : [{ label: 'A2UI v1', tone: 'info' }],
+          : [{ label: 'Interactif', tone: 'info' }],
       });
     }
 
@@ -126,7 +126,7 @@ export function buildValidatedA2UIPayload(params: {
         max: 100,
         unit: '%',
         tone: 'indigo',
-        subtitle: 'Composant Jauge déclaratif A2UI',
+        subtitle: 'Composant Jauge standardisé',
       });
     }
 
@@ -455,14 +455,19 @@ export function buildValidatedA2UIPayload(params: {
   if (components.length === 0) {
     components.push({
       type: 'text',
-      content: llmText || apiData?.summaryText || 'Interface A2UI prête : coche au moins un composant !',
+      content:
+        llmText ||
+        apiData?.summaryText ||
+        'Interface prête : coche au moins un composant !',
       tone: 'default',
     });
   }
 
   const candidate = {
     schemaVersion: 'a2ui/v1' as const,
-    surfaceTitle: apiData ? `Réponse A2UI · ${apiData.provider.toUpperCase()}` : 'Réponse A2UI',
+    surfaceTitle: apiData
+      ? `Interface · ${apiData.provider.toUpperCase()}`
+      : 'Interface standardisée',
     components: components.slice(0, 8),
   };
 
@@ -475,14 +480,14 @@ export function buildValidatedA2UIPayload(params: {
   // Repli garanti conforme au schéma Zod en cas d'anomalie sur un champ externe
   const safeFallback: A2UIPayload = {
     schemaVersion: 'a2ui/v1',
-    surfaceTitle: 'Réponse A2UI sécurisée',
+    surfaceTitle: 'Interface vérifiée',
     components: [
       {
         type: 'text',
         content:
           llmText ||
           apiData?.summaryText ||
-          'Réponse sécurisée affichée après vérification du schéma A2UI.',
+          'Réponse sécurisée affichée après contrôle des composants.',
         tone: 'default',
       },
     ],
@@ -639,7 +644,7 @@ export async function executeBotFlow(params: {
         steps.push({
           blockId: block.id,
           blockType: 'llm',
-          label: `Cerveau LLM (${block.thinkingLevel})`,
+          label: `Rédacteur IA (${block.thinkingLevel === 'minimal' ? 'rapide' : 'approfondi'})`,
           status: llmRes.mode === 'demo_fallback' ? 'fallback' : 'ok',
           latencyMs: llmRes.latencyMs,
           detail: `Ton : ${block.persona.slice(0, 48)}`,
@@ -765,10 +770,10 @@ export async function executeBotFlow(params: {
         steps.push({
           blockId: block.id,
           blockType: 'a2ui',
-          label: 'Interface A2UI (Zod)',
+          label: 'Interface standardisée',
           status: 'ok',
           latencyMs: Math.max(2, Date.now() - t0),
-          detail: `${built.payload.components.length} composant(s) validé(s)`,
+          detail: `${built.payload.components.length} composant(s) vérifié(s)`,
         });
       }
     }

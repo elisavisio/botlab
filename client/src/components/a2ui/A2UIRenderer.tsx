@@ -283,10 +283,10 @@ export function A2UIRenderer({
       <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1">
         <div className="flex items-center gap-1.5 font-bold">
           <ShieldAlert className="w-4 h-4 shrink-0" />
-          <span>Payload A2UI bloqué par la validation de sécurité Zod</span>
+          <span>Interface bloquée par le contrôle de sécurité</span>
         </div>
         <p className="text-rose-700">
-          L’agent a envoyé une structure non conforme au catalogue de composants natifs autorisés.
+          L’agent a envoyé une structure qui ne correspond pas aux composants standardisés autorisés.
         </p>
       </div>
     );
@@ -299,7 +299,7 @@ export function A2UIRenderer({
       {showSecurityBadge && (
         <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-0.5">
           <ShieldCheck className="w-3.5 h-3.5" />
-          <span>A2UI v1 · Validé Zod (0 HTML/JS)</span>
+          <span>Composants standardisés · Vérifiés (0 code injecté)</span>
         </div>
       )}
       {safeData.components.map((component, idx) =>

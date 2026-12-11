@@ -168,7 +168,7 @@ export function WelcomeGate({
                 Construis ton propre Agent IA moderne en 5 missions.
               </h1>
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
-                Découvre comment fonctionnent les vrais bots en entreprise : un modèle de décision rapide sans hallucination, de vraies API temps réel et des interfaces A2UI sécurisées.
+                Découvre comment fonctionnent les vrais assistants en entreprise : un modèle de décision rapide qui évite d’inventer, de vraies données en direct (API) et des interfaces standardisées réutilisables.
               </p>
             </div>
 
@@ -183,7 +183,7 @@ export function WelcomeGate({
                     Modèle de décision
                   </h2>
                   <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                    Route les demandes en ~200 ms avec 0 token de sortie et un seuil anti-hallucination.
+                    Oriente les demandes en ~200 ms sans générer de texte, avec un seuil de confiance pour ne pas inventer.
                   </p>
                 </div>
               </div>
@@ -197,7 +197,7 @@ export function WelcomeGate({
                     4 vraies API publiques
                   </h2>
                   <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                    Météo, Séries TV, Pokémon et Nutri-Score : le bot vérifie au lieu d’inventer.
+                    Météo, Séries TV, Pokémon et Nutri-Score : le bot vérifie les données en direct au lieu d’inventer.
                   </p>
                 </div>
               </div>
@@ -208,10 +208,10 @@ export function WelcomeGate({
                 </div>
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">
-                    Interfaces A2UI
+                    Interfaces standardisées
                   </h2>
                   <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                    Adieu les pavés de texte : cartes, jauges, carrousels et boutons validés par schéma.
+                    Adieu les pavés de texte : cartes, jauges, carrousels et boutons réutilisables, vérifiés avant affichage.
                   </p>
                 </div>
               </div>

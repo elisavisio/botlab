@@ -27,8 +27,8 @@ const ALL_HOOD_TABS: Array<{ id: HoodTab; label: string; icon: typeof Activity }
   { id: 'path', label: 'Chemin', icon: Activity },
   { id: 'decision', label: 'Décision', icon: GitBranch },
   { id: 'api', label: 'Données API', icon: Database },
-  { id: 'a2ui', label: 'JSON A2UI', icon: Code2 },
-  { id: 'metrics', label: 'Métriques', icon: Coins },
+  { id: 'a2ui', label: 'Interface (JSON)', icon: Code2 },
+  { id: 'metrics', label: 'Vitesse & Coût', icon: Coins },
 ];
 
 export function UnderTheHoodDrawer({
@@ -60,16 +60,16 @@ export function UnderTheHoodDrawer({
             </div>
             <div>
               <h2 className="font-extrabold text-sm text-slate-900">
-                Sous le capot — Analyse technique
+                Sous le capot — Comment le bot a répondu
               </h2>
               <p className="text-xs text-slate-500">
-                Latence totale :{' '}
+                Temps de réponse :{' '}
                 <strong className="font-mono text-slate-800">
                   {metrics.totalLatencyMs} ms
                 </strong>{' '}
-                · Tokens :{' '}
+                · Volume IA :{' '}
                 <strong className="font-mono text-slate-800">
-                  {metrics.totalInputTokens} in / {metrics.totalOutputTokens} out
+                  {metrics.totalInputTokens} lus / {metrics.totalOutputTokens} générés
                 </strong>
               </p>
             </div>
@@ -116,7 +116,7 @@ export function UnderTheHoodDrawer({
           {tab === 'path' && (
             <div className="space-y-3">
               <p className="text-xs text-slate-600">
-                Voici l’ordre exact des briques traversées par la requête (également surlignées sur le canvas).
+                Voici l’ordre exact des briques traversées par la demande (également surlignées sur le schéma).
               </p>
               <div className="space-y-2">
                 {steps.map((step, idx) => (
@@ -169,22 +169,24 @@ export function UnderTheHoodDrawer({
               {llmTrace && (
                 <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3.5 space-y-1">
                   <div className="text-xs font-extrabold text-sky-900">
-                    Cerveau LLM ({llmTrace.model} · thinking {llmTrace.thinkingLevel})
+                    Rédacteur IA ({llmTrace.model} · réflexion{' '}
+                    {llmTrace.thinkingLevel === 'minimal' ? 'rapide' : 'approfondie'})
                   </div>
                   <div className="text-xs text-sky-800">
-                    Ton : « {llmTrace.persona} » · {llmTrace.inputTokens} in / {llmTrace.outputTokens} out tokens
+                    Ton : « {llmTrace.persona} » · {llmTrace.inputTokens} lus /{' '}
+                    {llmTrace.outputTokens} générés
                   </div>
                 </div>
               )}
             </div>
           )}
 
-          {/* 2. Probabilités calibrées Decision 1 */}
+          {/* 2. Probabilités calibrées / Règles */}
           {tab === 'decision' && (
             <div className="space-y-4">
               {!decisionTrace ? (
                 <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
-                  Aucun bloc <strong>Routeur Décision (gemini-decision-1)</strong> n’a été traversé pour ce message. Ajoute-le dans le Studio pour voir ses probabilités calibrées !
+                  Aucun bloc <strong>Aiguillage (Règles ou Modèle de décision)</strong> n’a été traversé pour ce message. Ajoute-le dans le Studio pour voir comment le bot choisit une branche !
                 </div>
               ) : (
                 <>
@@ -203,8 +205,8 @@ export function UnderTheHoodDrawer({
                     <div className="space-y-1">
                       <div className="text-xs font-extrabold uppercase tracking-wide">
                         {decisionTrace.mode === 'rules'
-                          ? `Branches programmatiques (Règles) · 0 token · ${decisionTrace.latencyMs} ms`
-                          : `${decisionTrace.model} · 0 token de sortie · ${decisionTrace.latencyMs} ms`}
+                          ? `Branches programmatiques (Règles) · 0 texte généré · ${decisionTrace.latencyMs} ms`
+                          : `Modèle de décision (${decisionTrace.model}) · 0 texte généré · ${decisionTrace.latencyMs} ms`}
                       </div>
                       <div className="text-sm font-bold">
                         {decisionTrace.mode === 'rules'
@@ -212,7 +214,7 @@ export function UnderTheHoodDrawer({
                             ? 'Aucun mot-clé exact reconnu → Voie « Pas sûr / Inconnu »'
                             : `Règle exacte validée → Branche « ${decisionTrace.topBranchName} » (100 %)`
                           : decisionTrace.isUncertain
-                            ? `Score max ${Math.round(decisionTrace.confidence * 100)} % < seuil ${Math.round(decisionTrace.threshold * 100)} % → Demande de précision déclenchée`
+                            ? `Confiance max ${Math.round(decisionTrace.confidence * 100)} % < seuil ${Math.round(decisionTrace.threshold * 100)} % → Demande de précision déclenchée`
                             : `Branche « ${decisionTrace.topBranchName} » retenue (${Math.round(decisionTrace.confidence * 100)} % ≥ seuil ${Math.round(decisionTrace.threshold * 100)} %)`}
                       </div>
                     </div>
@@ -223,7 +225,7 @@ export function UnderTheHoodDrawer({
                       <span>
                         {decisionTrace.mode === 'rules'
                           ? 'Correspondance exacte par branche (0 % ou 100 %)'
-                          : 'Probabilités calibrées par branche'}
+                          : 'Niveau de certitude par branche'}
                       </span>
                       <span>
                         {decisionTrace.mode === 'rules'
@@ -281,13 +283,18 @@ export function UnderTheHoodDrawer({
                       <strong className="text-emerald-950 uppercase">
                         {apiTrace.provider}
                       </strong>{' '}
-                      · paramètre extrait :{' '}
+                      · mot-clé recherché :{' '}
                       <code className="font-mono font-bold text-emerald-800">
                         {apiTrace.query}
                       </code>
                     </div>
                     <span className="font-mono font-bold px-2 py-0.5 rounded bg-white border border-emerald-200 text-emerald-800">
-                      {apiTrace.source.toUpperCase()} · {apiTrace.latencyMs} ms
+                      {apiTrace.source === 'fallback'
+                        ? 'DÉMO LOCALE'
+                        : apiTrace.source === 'cache'
+                          ? 'CACHE'
+                          : 'EN DIRECT'}{' '}
+                      · {apiTrace.latencyMs} ms
                     </span>
                   </div>
                   <pre className="rounded-xl bg-slate-900 text-emerald-200 p-4 text-[11px] font-mono overflow-x-auto leading-relaxed">
@@ -298,21 +305,21 @@ export function UnderTheHoodDrawer({
             </div>
           )}
 
-          {/* 4. JSON A2UI */}
+          {/* 4. Description JSON de l'interface standardisée */}
           {tab === 'a2ui' && (
             <div className="space-y-3">
               {!a2ui ? (
                 <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
-                  Cette réponse utilise uniquement du texte simple. Ajoute un bloc <strong>Interface A2UI</strong> pour générer un JSON déclaratif validé par Zod !
+                  Cette réponse utilise uniquement du texte simple. Ajoute un bloc <strong>Interface standardisée</strong> pour voir la description JSON qui assemble des composants réutilisables !
                 </div>
               ) : (
                 <>
                   <div className="flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs text-emerald-900">
                     <span className="inline-flex items-center gap-1.5 font-bold">
                       <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                      Schéma Zod A2UI validé — Zéro HTML / Zéro JavaScript exécuté
+                      Composants standardisés vérifiés — Aucun code HTML/JS injecté
                     </span>
-                    <span className="font-mono font-bold">a2ui/v1</span>
+                    <span className="font-mono font-bold text-[11px]">Format JSON</span>
                   </div>
                   <pre className="rounded-xl bg-slate-900 text-sky-200 p-4 text-[11px] font-mono overflow-x-auto leading-relaxed">
                     {JSON.stringify(a2ui, null, 2)}
@@ -322,14 +329,14 @@ export function UnderTheHoodDrawer({
             </div>
           )}
 
-          {/* 5. Métriques Architecte */}
+          {/* 5. Vitesse & Coût */}
           {tab === 'metrics' && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-slate-200 p-4">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
                     <Zap className="w-4 h-4 text-amber-500" />
-                    <span>Latence totale</span>
+                    <span>Temps de réponse total</span>
                   </div>
                   <div className="text-2xl font-extrabold font-mono text-slate-900 mt-1">
                     {metrics.totalLatencyMs} ms
@@ -337,13 +344,13 @@ export function UnderTheHoodDrawer({
                 </div>
                 <div className="rounded-xl border border-slate-200 p-4">
                   <div className="text-xs font-bold text-slate-500">
-                    Tokens entrée / sortie
+                    Volume IA (tokens lus / générés)
                   </div>
                   <div className="text-2xl font-extrabold font-mono text-slate-900 mt-1">
                     {metrics.totalInputTokens} / {metrics.totalOutputTokens}
                   </div>
                   <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">
-                    Routeur Decision 1 : 0 token de sortie
+                    Aiguillage : 0 texte généré (0 token de sortie)
                   </div>
                 </div>
               </div>
@@ -363,7 +370,7 @@ export function UnderTheHoodDrawer({
                   </div>
                   <div className="rounded-xl bg-rose-500/15 border border-rose-400/30 p-3.5">
                     <div className="text-xs text-rose-300 font-bold">
-                      Tout envoyer à un gros LLM
+                      Tout envoyer à une grosse IA
                     </div>
                     <div className="text-2xl font-extrabold font-mono text-white mt-1">
                       {metrics.llmOnlyCostPer10kUsersEur.toFixed(2)} €
@@ -371,7 +378,7 @@ export function UnderTheHoodDrawer({
                   </div>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Un Architecte Solution optimise chaque requête : en combinant un modèle de décision à 0 token de sortie, des API mises en cache et un LLM léger, on divise drastiquement la facture et l’empreinte carbone !
+                  Un Architecte Solution choisit la bonne brique au bon endroit : en combinant un modèle de décision qui ne génère aucun texte, des API mises en mémoire cache et un rédacteur IA léger, on divise fortement la facture et l’énergie consommée.
                 </p>
               </div>
             </div>

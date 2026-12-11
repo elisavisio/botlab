@@ -101,7 +101,7 @@ export function FreeModePanel({
             Crée ton propre agent IA
           </div>
           <p className="text-[11px] text-indigo-900 leading-relaxed">
-            Toutes les briques sont débloquées : Routeur Décision, 4 API réelles, Cerveau LLM, Réponse Texte et Interface A2UI. Ton bot libre est sauvegardé séparément des 5 missions.
+            Toutes les briques sont débloquées : Règles ou Modèle de décision, 4 API réelles, Rédacteur IA, Texte, Image, Vidéo et Interface standardisée. Ton bot libre est sauvegardé séparément des 5 missions.
           </p>
         </div>
 

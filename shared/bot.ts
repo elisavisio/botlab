@@ -151,7 +151,7 @@ export const A2UIBlockSchema = z.object({
   customTitle: z.string().max(100).default('Bienvenue sur mon Bot !'),
   customSubtitle: z.string().max(140).default('Ton assistant intelligent créé à l’atelier BotLab'),
   customDescription: z.string().max(300).default('Choisis une action ci-dessous ou pose-moi directement une question.'),
-  customBadge: z.string().max(40).default('A2UI v1'),
+  customBadge: z.string().max(40).default('Interactif'),
   customGaugeLabel: z.string().max(60).default('Niveau d’énergie du bot'),
   customGaugeValue: z.number().min(0).max(100).default(92),
   customButtons: z.array(A2UIButtonDraftSchema).max(4).default([
@@ -418,25 +418,25 @@ export function computeArchitectScore(flow: BotFlow): ArchitectScore {
   creativity = Math.min(5, creativity);
 
   const badges: string[] = [];
-  if (isAiDecision) badges.push('Décision IA 0-token');
-  else if (hasDecision) badges.push('Règles 0-token');
+  if (isAiDecision) badges.push('Aiguillage IA sobre');
+  else if (hasDecision) badges.push('Règles instantanées');
   if (hasMedia) badges.push('Média (Image/Vidéo)');
   if (apiProviders.size >= 2) badges.push('Multi-API connecté');
-  if (hasRichA2UI) badges.push('Designer A2UI');
+  if (hasRichA2UI) badges.push('Interface standardisée');
   if (llmBlocks.length > 0) badges.push('Voix personnalisée');
 
   const tips: string[] = [];
   if (!hasDecision) {
-    tips.push('Ajoute un Routeur Décision (gemini-decision-1) pour économiser des tokens et gérer les demandes floues.');
+    tips.push('Ajoute un Modèle de décision pour orienter vite, économiser de l’énergie et gérer les demandes floues.');
   }
   if (apiProviders.size < 2) {
     tips.push('Connecte au moins 2 API réelles (ex. Météo + Pokémon ou Séries) pour un agent polyvalent.');
   }
   if (!hasRichA2UI) {
-    tips.push('Assemble au moins 2 composants A2UI (ex. Carte + Jauge + Boutons) pour remplacer les murs de texte.');
+    tips.push('Assemble au moins 2 composants d’interface (ex. Carte + Jauge + Boutons) pour remplacer les murs de texte.');
   }
   if (tips.length === 0) {
-    tips.push('Bravo ! Ton architecture combine sobriété, fiabilité et interface moderne.');
+    tips.push('Bravo ! Ton architecture combine sobriété, fiabilité et interface standardisée.');
   }
 
   return {

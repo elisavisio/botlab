@@ -196,10 +196,10 @@ export function PresenterMode({
               </p>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 pt-4">
                 {[
-                  { icon: Cpu, label: 'Routeur de décision', desc: 'Oriente en ~200 ms', color: 'text-amber-600 bg-amber-50' },
+                  { icon: Cpu, label: 'Modèle de décision', desc: 'Oriente en ~200 ms', color: 'text-amber-600 bg-amber-50' },
                   { icon: CloudSun, label: 'API temps réel', desc: 'Faits vérifiés en direct', color: 'text-emerald-600 bg-emerald-50' },
-                  { icon: LayoutGrid, label: 'Interfaces A2UI', desc: 'Composants sécurisés', color: 'text-rose-600 bg-rose-50' },
-                  { icon: ShieldCheck, label: 'Architecte Solution', desc: 'UX, vitesse, coût, fiabilité', color: 'text-blue-600 bg-blue-50' },
+                  { icon: LayoutGrid, label: 'Interfaces standardisées', desc: 'Composants réutilisables', color: 'text-rose-600 bg-rose-50' },
+                  { icon: ShieldCheck, label: 'Architecte Solution', desc: 'Expérience, vitesse, coût, fiabilité', color: 'text-blue-600 bg-blue-50' },
                 ].map((item) => (
                   <div
                     key={item.label}
@@ -282,7 +282,7 @@ export function PresenterMode({
                     </li>
                     <li className="flex gap-3">
                       <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0 mt-1" />
-                      <span><strong>Pilote une interface sécurisée</strong> (cartes, jauges, boutons).</span>
+                      <span><strong>Affiche des composants d’interface réutilisables</strong> (cartes, jauges, boutons).</span>
                     </li>
                     <li className="flex gap-3">
                       <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0 mt-1" />
@@ -334,7 +334,7 @@ export function PresenterMode({
                     <ul className="space-y-3.5 text-lg sm:text-xl text-slate-700">
                       <li>• Répondre simultanément à 50 000 personnes dans 20 langues</li>
                       <li>• Croiser en 1 seconde météo, trafic et alertes en temps réel</li>
-                      <li>• Adapter instantanément l’interface (A2UI) à chaque demande</li>
+                      <li>• Adapter instantanément les composants d’interface à chaque demande</li>
                     </ul>
                   </div>
                 </div>
@@ -364,18 +364,18 @@ export function PresenterMode({
                 </div>
 
                 <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-1">
-                  <span className="text-xs font-mono font-bold text-sky-600">2018 · NLU</span>
-                  <h2 className="text-lg font-extrabold text-slate-900">Intentions + Entités</h2>
+                  <span className="text-xs font-mono font-bold text-sky-600">2018 · APPRENTISSAGE PAR EXEMPLES</span>
+                  <h2 className="text-lg font-extrabold text-slate-900">Intentions + Données clés</h2>
                   <p className="text-sm text-slate-600 leading-snug">
-                    Détecte l’objectif et les paramètres, mais exige des centaines d’exemples entraînés à la main.
+                    Détecte l’objectif et les informations utiles, mais exige des centaines d’exemples préparés à la main.
                   </p>
                 </div>
 
                 <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-1 shadow-xs">
                   <span className="text-xs font-mono font-bold text-emerald-400">2026 · ARCHITECTURE HYBRIDE</span>
-                  <h2 className="text-lg font-extrabold">Aiguillage IA + LLM léger</h2>
+                  <h2 className="text-lg font-extrabold">Aiguillage IA + Rédacteur léger</h2>
                   <p className="text-sm text-slate-200 leading-snug">
-                    Un <strong>modèle de décision</strong> aiguille en ~200 ms sans écrire de texte, puis un LLM intervient si besoin.
+                    Un <strong>modèle de décision</strong> oriente en ~200 ms sans écrire de texte, puis une IA générative rédige seulement si besoin.
                   </p>
                 </div>
               </div>
@@ -385,7 +385,7 @@ export function PresenterMode({
             </div>
           )}
 
-          {/* SLIDE 5 — DÉMO LIVE #1 : Le Routeur de Décision (gemini-decision-1) */}
+          {/* SLIDE 5 — DÉMO LIVE #1 : Modèle de décision vs IA générative */}
           {slideIndex === 4 && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-2">
@@ -394,7 +394,7 @@ export function PresenterMode({
                     Slide 5 · Démo Live #1
                   </p>
                   <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900">
-                    Le Routeur de Décision : Modèle de décision vs LLM
+                    Trier avant de générer : Modèle de décision vs grosse IA
                   </h1>
                 </div>
                 <span className="text-base font-semibold text-slate-600">
@@ -416,7 +416,7 @@ export function PresenterMode({
                   Donner des mains au bot : les API
                 </h1>
                 <p className="text-xl sm:text-2xl text-slate-600">
-                  Un LLM seul ne connaît pas le temps réel. Connecté à des API publiques, il répond avec des faits vérifiés.
+                  Une IA seule ne connaît pas le temps réel. Connectée à des services externes (API publiques), elle répond avec des faits vérifiés.
                 </p>
               </div>
 
@@ -429,7 +429,7 @@ export function PresenterMode({
                   </div>
                   <div className="text-slate-400 font-extrabold text-3xl">→</div>
                   <div className="rounded-2xl bg-amber-50 border border-amber-200 p-5">
-                    <div className="font-extrabold text-lg text-amber-900">Routeur IA</div>
+                    <div className="font-extrabold text-lg text-amber-900">Aiguillage IA</div>
                     <div className="text-sm text-amber-800 mt-1 font-medium">Choisit l’API Météo</div>
                   </div>
                   <div className="text-slate-400 font-extrabold text-3xl">→</div>
@@ -465,7 +465,7 @@ export function PresenterMode({
             </div>
           )}
 
-          {/* SLIDE 7 — DÉMO LIVE #2 : Adieu les murs de texte : A2UI */}
+          {/* SLIDE 7 — DÉMO LIVE #2 : Adieu les murs de texte : Interfaces standardisées */}
           {slideIndex === 6 && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-2">
@@ -474,11 +474,11 @@ export function PresenterMode({
                     Slide 7 · Démo Live #2
                   </p>
                   <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900">
-                    Adieu les murs de texte : A2UI (Agent-to-UI)
+                    Adieu les murs de texte : les interfaces standardisées
                   </h1>
                 </div>
                 <span className="text-base font-semibold text-slate-600">
-                  JSON déclaratif validé par schéma Zod — zéro HTML/JS arbitraire
+                  Des composants réutilisables pré-validés (Carte, Jauge, Boutons) — zéro code injecté
                 </span>
               </div>
               <LiveDemoA2UI />
@@ -504,29 +504,29 @@ export function PresenterMode({
                 {[
                   {
                     icon: LayoutGrid,
-                    title: '1. Expérience (UX)',
-                    desc: 'Est-ce clair, utile et agréable ? (Cartes A2UI, jauges, boutons cliquables).',
+                    title: '1. Expérience utilisateur',
+                    desc: 'Est-ce clair, utile et agréable ? (Cartes, jauges et boutons standardisés réutilisables).',
                     accent: 'border-t-4 border-t-rose-500',
                     iconBg: 'bg-rose-50 text-rose-600',
                   },
                   {
                     icon: Gauge,
                     title: '2. Vitesse',
-                    desc: 'Temps de réponse fluide : routeur ~200 ms + mise en cache des API.',
+                    desc: 'Temps de réponse fluide : aiguillage en ~200 ms + mise en mémoire cache des API.',
                     accent: 'border-t-4 border-t-sky-500',
                     iconBg: 'bg-sky-50 text-sky-600',
                   },
                   {
                     icon: Coins,
                     title: '3. Coût & Sobriété',
-                    desc: 'Moins de tokens générés = moins de calcul serveur, moins d’énergie et facture réduite.',
+                    desc: 'Moins de texte généré = moins de calcul serveur, moins d’énergie et facture réduite.',
                     accent: 'border-t-4 border-t-emerald-500',
                     iconBg: 'bg-emerald-50 text-emerald-600',
                   },
                   {
                     icon: ShieldCheck,
                     title: '4. Fiabilité & Sécurité',
-                    desc: 'Seuil de confiance anti-hallucination, clés API côté serveur, validation Zod.',
+                    desc: 'Seuil de confiance pour éviter d’inventer, clés API protégées, composants vérifiés.',
                     accent: 'border-t-4 border-t-amber-500',
                     iconBg: 'bg-amber-50 text-amber-600',
                   },

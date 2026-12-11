@@ -534,7 +534,7 @@ export function StudioMode({
               <span className="inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 truncate">
                 <FlaskConical className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">
-                  Crash-test : « {inspectedSubmission.botName} » par{' '}
+                  Test au tableau : « {inspectedSubmission.botName} » par{' '}
                   {inspectedSubmission.author}
                 </span>
               </span>
@@ -704,7 +704,7 @@ export function StudioMode({
           capabilities={capabilities}
           stageBanner={
             inspectedSubmission
-              ? `Crash-test · « ${inspectedSubmission.botName} » (${inspectedSubmission.author})`
+              ? `Test au tableau · « ${inspectedSubmission.botName} » (${inspectedSubmission.author})`
               : isPresenterDemo
                 ? `Mode Animateur · Mission ${activeMission.id} (tous les blocs débloqués)`
                 : isFreeMode

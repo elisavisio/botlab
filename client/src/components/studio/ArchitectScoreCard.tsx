@@ -86,24 +86,24 @@ export function ArchitectScoreCard({
         <div className="p-5 space-y-4">
           <div className="space-y-2">
             <StarRow
-              label="Utilité & UX (A2UI)"
+              label="Expérience & Interface"
               stars={score.ux}
-              desc="Cartes, jauges et boutons cliquables plutôt que des murs de texte"
+              desc="Cartes, jauges, médias et boutons réutilisables plutôt que des murs de texte"
             />
             <StarRow
               label="Fiabilité"
               stars={score.reliability}
-              desc="Seuil de confiance anti-hallucination + vraies API connectées"
+              desc="Seuil de confiance pour éviter d’inventer + vraies API connectées"
             />
             <StarRow
               label="Sobriété & Coût"
               stars={score.sobriety}
-              desc="Modèle de décision 0-token + thinking minimal"
+              desc="Aiguillage sans texte généré + rédaction IA rapide"
             />
             <StarRow
               label="Créativité"
               stars={score.creativity}
-              desc="Multi-branches, variété des API et personnalité du bot"
+              desc="Plusieurs branches, variété des API, médias et ton du bot"
             />
           </div>
 

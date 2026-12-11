@@ -17,7 +17,7 @@ const SafeImageUrlSchema = z
         return false;
       }
     },
-    { message: 'Seules les URL HTTPS sont autorisées pour les images A2UI.' },
+    { message: 'Seules les URL HTTPS sont autorisées pour les images.' },
   );
 
 export const BadgeToneSchema = z.enum([

@@ -29,7 +29,7 @@ export function LiveDemoA2UI() {
       setError(
         err instanceof Error
           ? err.message
-          : 'Impossible de charger la démo A2UI.',
+          : 'Impossible de charger la démonstration.',
       );
     } finally {
       setLoading(false);
@@ -94,7 +94,7 @@ export function LiveDemoA2UI() {
               }`}
             >
               <LayoutGrid className="w-4 h-4" />
-              <span>Réponse A2UI</span>
+              <span>Interface standardisée</span>
             </button>
           </div>
 
@@ -109,7 +109,7 @@ export function LiveDemoA2UI() {
             }`}
           >
             <Code2 className="w-4 h-4" />
-            <span>Voir le JSON A2UI</span>
+            <span>Voir le JSON</span>
           </button>
         </div>
       </div>
@@ -122,12 +122,12 @@ export function LiveDemoA2UI() {
           <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
             <span className="text-sm font-extrabold uppercase tracking-wider text-slate-500">
               {viewMode === 'a2ui'
-                ? 'Rendu A2UI — Composants natifs pré-validés'
+                ? 'Interface standardisée — Composants réutilisables pré-validés'
                 : 'Ancienne approche — Pavé de texte brut'}
             </span>
             {data && (
               <span className="text-xs font-mono font-semibold text-slate-500">
-                API {data.source} · {data.latencyMs} ms
+                API {data.source === 'fallback' ? 'démo locale' : data.source} · {data.latencyMs} ms
               </span>
             )}
           </div>
@@ -177,10 +177,10 @@ export function LiveDemoA2UI() {
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
               <span className="text-sm font-bold text-emerald-400 inline-flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4" />
-                JSON déclaratif A2UI (validé Zod)
+                Description JSON des composants (vérifiée)
               </span>
               <span className="text-xs font-mono text-slate-400">
-                0 HTML / 0 JS
+                0 code injecté
               </span>
             </div>
             <pre className="text-xs sm:text-sm font-mono text-sky-200 overflow-auto flex-1 leading-relaxed">

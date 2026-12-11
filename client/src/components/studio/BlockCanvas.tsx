@@ -96,10 +96,10 @@ function createDefaultLeaf(
           actionButtons: true,
         },
         customTitle: 'Bienvenue sur mon assistant BotLab',
-        customSubtitle: 'Interface structurée A2UI',
+        customSubtitle: 'Composants d’interface standardisés',
         customDescription:
           'Choisis une action ci-dessous ou pose directement ta question.',
-        customBadge: 'A2UI v1',
+        customBadge: 'Interactif',
         customGaugeLabel: 'Score',
         customGaugeValue: 90,
         customButtons: [
@@ -347,14 +347,14 @@ export function BlockCanvas({
           };
         case 'llm':
           return {
-            label: 'CERVEAU LLM',
+            label: 'RÉDACTEUR IA',
             icon: Brain,
             headerBg: 'bg-sky-600 text-white',
             ring: 'ring-sky-500 border-sky-500',
           };
         case 'a2ui':
           return {
-            label: 'INTERFACE A2UI',
+            label: 'INTERFACE',
             icon: LayoutGrid,
             headerBg: 'bg-rose-600 text-white',
             ring: 'ring-rose-500 border-rose-500',
@@ -516,8 +516,8 @@ export function BlockCanvas({
               <div className="text-xs font-bold text-sky-950 line-clamp-2">
                 « {block.persona} »
               </div>
-              <div className="text-[10px] font-mono text-sky-700">
-                gemini-3.5-flash-lite · {block.thinkingLevel}
+              <div className="text-[10px] font-semibold text-sky-700">
+                Réflexion {block.thinkingLevel === 'minimal' ? 'rapide' : 'approfondie'}
               </div>
             </div>
           )}
@@ -586,13 +586,13 @@ export function BlockCanvas({
       },
       {
         type: 'llm',
-        label: 'LLM',
+        label: 'Rédacteur IA',
         icon: Brain,
         cls: 'border-sky-200 text-sky-800 hover:bg-sky-50',
       },
       {
         type: 'a2ui',
-        label: 'A2UI',
+        label: 'Interface',
         icon: LayoutGrid,
         cls: 'border-rose-200 text-rose-800 hover:bg-rose-50',
       },
@@ -667,14 +667,14 @@ export function BlockCanvas({
       {
         type: 'llm',
         id: 'btn-add-llm',
-        label: 'Cerveau LLM',
+        label: 'Rédacteur IA',
         icon: Brain,
         cls: 'border-sky-200 hover:border-sky-400 text-sky-800 bg-sky-50/40',
       },
       {
         type: 'a2ui',
         id: 'btn-add-a2ui',
-        label: 'A2UI',
+        label: 'Interface',
         icon: LayoutGrid,
         cls: 'border-rose-200 hover:border-rose-400 text-rose-800 bg-rose-50/40',
       },
@@ -698,7 +698,7 @@ export function BlockCanvas({
                 <Code2 className="w-4 h-4 text-indigo-600" />
                 <span className="text-xs font-extrabold">Branches (Règles)</span>
                 <span className="text-[10px] text-indigo-700/80">
-                  Mots-clés exacts · 0 token
+                  Mots-clés exacts · 1 ms
                 </span>
               </button>
               <button
@@ -710,7 +710,7 @@ export function BlockCanvas({
                 <Sparkles className="w-4 h-4 text-amber-600" />
                 <span className="text-xs font-extrabold">Modèle de décision (IA)</span>
                 <span className="text-[10px] text-amber-800/80">
-                  gemini-decision-1 · seuil
+                  Comprend le sens · seuil
                 </span>
               </button>
             </div>
@@ -898,14 +898,14 @@ export function BlockCanvas({
                       <div className="font-extrabold text-xs text-slate-900 truncate">
                         {isRulesMode
                           ? 'Branches programmatiques (Règles)'
-                          : 'Modèle de décision (gemini-decision-1)'}
+                          : 'Modèle de décision (IA)'}
                       </div>
                       <div className="text-[11px] text-slate-600">
                         {isRulesMode
-                          ? `${flow.decision.branches.length} règles exactes · 0 token · 1 ms`
+                          ? `${flow.decision.branches.length} règles exactes · 0 texte généré · 1 ms`
                           : `${flow.decision.branches.length} intentions · Seuil ${Math.round(
                               flow.decision.confidenceThreshold * 100,
-                            )} % · 0 token sortie`}
+                            )} % · 0 texte généré`}
                       </div>
                     </div>
                   </div>
@@ -1096,7 +1096,7 @@ export function BlockCanvas({
                             ) : (
                               <>
                                 <Sparkles className="w-3 h-3" />
-                                <span>INTENT IA</span>
+                                <span>INTENTION IA</span>
                               </>
                             )}
                           </span>
@@ -1196,7 +1196,7 @@ export function BlockCanvas({
                       </span>
                       <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/20">
                         {isRulesMode
-                          ? '0 match'
+                          ? 'Aucun mot-clé'
                           : `< ${Math.round(flow.decision.confidenceThreshold * 100)} %`}
                       </span>
                     </div>
