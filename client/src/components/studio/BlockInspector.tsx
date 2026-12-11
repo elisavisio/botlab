@@ -193,6 +193,24 @@ export function BlockInspector({
     };
 
     const isRulesMode = (decision.mode ?? 'ai') === 'rules';
+    const DEFAULT_RULES_UNCERTAIN =
+      'Je n’ai pas reconnu de mot-clé exact. Choisis un bouton ci-dessous ou passe au Modèle de décision (IA) !';
+    const DEFAULT_AI_UNCERTAIN =
+      'Ta demande n’est pas assez précise pour choisir une voie sans erreur. Peux-tu préciser ?';
+
+    const switchDecisionMode = (nextMode: 'rules' | 'ai') => {
+      const nextUncertain =
+        nextMode === 'ai' && decision.uncertainMessage === DEFAULT_RULES_UNCERTAIN
+          ? DEFAULT_AI_UNCERTAIN
+          : nextMode === 'rules' &&
+              decision.uncertainMessage === DEFAULT_AI_UNCERTAIN
+            ? DEFAULT_RULES_UNCERTAIN
+            : decision.uncertainMessage;
+      onChangeFlow({
+        ...flow,
+        decision: { ...decision, mode: nextMode, uncertainMessage: nextUncertain },
+      });
+    };
 
     return (
       <div className="rounded-2xl border border-indigo-200 bg-white p-4 shadow-xs space-y-4">
@@ -207,12 +225,7 @@ export function BlockInspector({
             <button
               id="btn-router-mode-rules"
               type="button"
-              onClick={() =>
-                onChangeFlow({
-                  ...flow,
-                  decision: { ...decision, mode: 'rules' },
-                })
-              }
+              onClick={() => switchDecisionMode('rules')}
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
                 isRulesMode
                   ? 'bg-indigo-600 text-white shadow-xs'
@@ -225,12 +238,7 @@ export function BlockInspector({
             <button
               id="btn-router-mode-ai"
               type="button"
-              onClick={() =>
-                onChangeFlow({
-                  ...flow,
-                  decision: { ...decision, mode: 'ai' },
-                })
-              }
+              onClick={() => switchDecisionMode('ai')}
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
                 !isRulesMode
                   ? 'bg-amber-500 text-white shadow-xs'
@@ -1063,7 +1071,11 @@ export function BlockInspector({
                         ? {
                             ...b,
                             url: preset.url,
-                            caption: b.caption.trim() ? b.caption : preset.caption,
+                            caption:
+                              !b.caption.trim() ||
+                              presets.some((p) => p.caption === b.caption)
+                                ? preset.caption
+                                : b.caption,
                           }
                         : b,
                     )

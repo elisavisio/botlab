@@ -965,14 +965,24 @@ export function BlockCanvas({
                   <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (!flow.decision) return;
+                        const defaultAiMsg =
+                          'Ta demande n’est pas assez précise pour choisir une voie sans erreur. Peux-tu préciser ?';
+                        const defaultRulesMsg =
+                          'Je n’ai pas reconnu de mot-clé exact. Choisis un bouton ci-dessous ou passe au Modèle de décision (IA) !';
                         onChangeFlow({
                           ...flow,
-                          decision: flow.decision
-                            ? { ...flow.decision, mode: 'rules' }
-                            : null,
-                        })
-                      }
+                          decision: {
+                            ...flow.decision,
+                            mode: 'rules',
+                            uncertainMessage:
+                              flow.decision.uncertainMessage === defaultAiMsg
+                                ? defaultRulesMsg
+                                : flow.decision.uncertainMessage,
+                          },
+                        });
+                      }}
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
                         isRulesMode
                           ? 'bg-indigo-600 text-white shadow-xs'
@@ -984,14 +994,24 @@ export function BlockCanvas({
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (!flow.decision) return;
+                        const defaultAiMsg =
+                          'Ta demande n’est pas assez précise pour choisir une voie sans erreur. Peux-tu préciser ?';
+                        const defaultRulesMsg =
+                          'Je n’ai pas reconnu de mot-clé exact. Choisis un bouton ci-dessous ou passe au Modèle de décision (IA) !';
                         onChangeFlow({
                           ...flow,
-                          decision: flow.decision
-                            ? { ...flow.decision, mode: 'ai' }
-                            : null,
-                        })
-                      }
+                          decision: {
+                            ...flow.decision,
+                            mode: 'ai',
+                            uncertainMessage:
+                              flow.decision.uncertainMessage === defaultRulesMsg
+                                ? defaultAiMsg
+                                : flow.decision.uncertainMessage,
+                          },
+                        });
+                      }}
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
                         !isRulesMode
                           ? 'bg-amber-500 text-white shadow-xs'
@@ -1182,7 +1202,7 @@ export function BlockCanvas({
                     </div>
                     <div className="p-2.5 space-y-1.5">
                       <p className="text-[11px] text-slate-700 leading-snug line-clamp-4">
-                        « {flow.decision.uncertainMessage} »
+                        «&nbsp;{flow.decision.uncertainMessage}&nbsp;»
                       </p>
                       <div className="text-[10px] font-semibold text-amber-700">
                         Clique pour modifier le message
