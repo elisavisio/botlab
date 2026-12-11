@@ -227,6 +227,9 @@ export function PresenterGallery({
                   ),
                 );
                 const hasA2UI = allLeaves.some((b) => b.type === 'a2ui');
+                const hasMedia = allLeaves.some(
+                  (b) => b.type === 'image' || b.type === 'video',
+                );
 
                 return (
                   <div
@@ -262,15 +265,22 @@ export function PresenterGallery({
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
                           <GitBranch className="w-3 h-3" />
                           {entry.flow.decision
-                            ? `Routeur (${entry.flow.decision.branches.length} branches · ${Math.round(
-                                entry.flow.decision.confidenceThreshold * 100,
-                              )} %)`
-                            : 'Sans routeur'}
+                            ? (entry.flow.decision.mode ?? 'ai') === 'rules'
+                              ? `Règles (${entry.flow.decision.branches.length} branches)`
+                              : `Décision IA (${entry.flow.decision.branches.length} branches · ${Math.round(
+                                  entry.flow.decision.confidenceThreshold * 100,
+                                )} %)`
+                            : 'Sans aiguillage'}
                         </span>
                         {apis.length > 0 && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
                             <Globe className="w-3 h-3" />
                             {apis.join(', ')}
+                          </span>
+                        )}
+                        {hasMedia && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200">
+                            Image / Vidéo
                           </span>
                         )}
                         {hasA2UI && (

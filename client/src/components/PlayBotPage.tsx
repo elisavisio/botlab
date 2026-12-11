@@ -319,6 +319,23 @@ export function PlayBotPage({ shareId, version }: PlayBotPageProps) {
                           key={mIdx}
                           className={mIdx > 0 ? 'pt-2.5 space-y-2' : 'space-y-2'}
                         >
+                          {item.imageUrl && (
+                            <img
+                              src={item.imageUrl}
+                              alt={item.text || 'Image envoyée par le bot'}
+                              loading="lazy"
+                              className="w-full max-h-64 object-cover rounded-xl border border-slate-200 bg-slate-100"
+                            />
+                          )}
+                          {item.videoUrl && (
+                            <video
+                              src={item.videoUrl}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              className="w-full max-h-64 rounded-xl border border-slate-200 bg-slate-900"
+                            />
+                          )}
                           {item.text && (
                             <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
                               {item.text}

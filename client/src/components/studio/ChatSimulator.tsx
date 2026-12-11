@@ -177,6 +177,23 @@ export function ChatSimulator({
                         key={mIdx}
                         className={mIdx > 0 ? 'pt-2.5 space-y-2' : 'space-y-2'}
                       >
+                        {item.imageUrl && (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.text || 'Image envoyée par le bot'}
+                            loading="lazy"
+                            className="w-full max-h-56 object-cover rounded-xl border border-slate-200 bg-slate-100"
+                          />
+                        )}
+                        {item.videoUrl && (
+                          <video
+                            src={item.videoUrl}
+                            controls
+                            playsInline
+                            preload="metadata"
+                            className="w-full max-h-56 rounded-xl border border-slate-200 bg-slate-900"
+                          />
+                        )}
                         {item.text && (
                           <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
                             {item.text}

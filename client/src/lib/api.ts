@@ -190,7 +190,12 @@ export interface PublicPlayableBot {
 export interface PlayChatResponse {
   replyText?: string;
   replySuggestions?: string[];
-  replyMessages?: Array<{ text: string; suggestions?: string[] }>;
+  replyMessages?: Array<{
+    text: string;
+    imageUrl?: string;
+    videoUrl?: string;
+    suggestions?: string[];
+  }>;
   conversationStage?: 'welcome' | 'active';
   a2ui: A2UIPayload | null;
   a2uiValidated: boolean;

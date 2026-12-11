@@ -202,20 +202,34 @@ export function UnderTheHoodDrawer({
                     )}
                     <div className="space-y-1">
                       <div className="text-xs font-extrabold uppercase tracking-wide">
-                        {decisionTrace.model} · 0 token de sortie · {decisionTrace.latencyMs} ms
+                        {decisionTrace.mode === 'rules'
+                          ? `Branches programmatiques (Règles) · 0 token · ${decisionTrace.latencyMs} ms`
+                          : `${decisionTrace.model} · 0 token de sortie · ${decisionTrace.latencyMs} ms`}
                       </div>
                       <div className="text-sm font-bold">
-                        {decisionTrace.isUncertain
-                          ? `Score max ${Math.round(decisionTrace.confidence * 100)} % < seuil ${Math.round(decisionTrace.threshold * 100)} % → Demande de précision déclenchée`
-                          : `Branche « ${decisionTrace.topBranchName} » retenue (${Math.round(decisionTrace.confidence * 100)} % ≥ seuil ${Math.round(decisionTrace.threshold * 100)} %)`}
+                        {decisionTrace.mode === 'rules'
+                          ? decisionTrace.isUncertain
+                            ? 'Aucun mot-clé exact reconnu → Voie « Pas sûr / Inconnu »'
+                            : `Règle exacte validée → Branche « ${decisionTrace.topBranchName} » (100 %)`
+                          : decisionTrace.isUncertain
+                            ? `Score max ${Math.round(decisionTrace.confidence * 100)} % < seuil ${Math.round(decisionTrace.threshold * 100)} % → Demande de précision déclenchée`
+                            : `Branche « ${decisionTrace.topBranchName} » retenue (${Math.round(decisionTrace.confidence * 100)} % ≥ seuil ${Math.round(decisionTrace.threshold * 100)} %)`}
                       </div>
                     </div>
                   </div>
 
                   <div className="rounded-xl border border-slate-200 p-4 space-y-3">
                     <div className="flex justify-between text-xs font-bold text-slate-600">
-                      <span>Probabilités calibrées par branche</span>
-                      <span>Seuil : {Math.round(decisionTrace.threshold * 100)} %</span>
+                      <span>
+                        {decisionTrace.mode === 'rules'
+                          ? 'Correspondance exacte par branche (0 % ou 100 %)'
+                          : 'Probabilités calibrées par branche'}
+                      </span>
+                      <span>
+                        {decisionTrace.mode === 'rules'
+                          ? 'Mode Règles strictes'
+                          : `Seuil : ${Math.round(decisionTrace.threshold * 100)} %`}
+                      </span>
                     </div>
                     {decisionTrace.probabilities.map((p) => {
                       const pct = Math.round(p.probability * 100);

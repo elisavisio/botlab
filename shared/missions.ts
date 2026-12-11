@@ -14,7 +14,7 @@ export interface MissionProgressSnapshot {
  * pour la mission en cours (déblocage progressif afin d'éviter la surcharge visuelle).
  */
 export interface MissionCapabilities {
-  allowedBlockTypes: Array<'decision' | 'api' | 'llm' | 'text' | 'a2ui'>;
+  allowedBlockTypes: Array<'decision' | 'api' | 'llm' | 'text' | 'image' | 'video' | 'a2ui'>;
   a2uiComponents: Array<'card' | 'carousel' | 'gauge' | 'actionButtons'>;
   allowA2UIDataSourceSwitch: boolean;
   allowLlmThinkingSwitch: boolean;
@@ -24,9 +24,9 @@ export interface MissionCapabilities {
   showShareButton: boolean;
 }
 
-/** Capacités complètes (Mission 5 et Mode Démo / Crash-test Animateur). */
+/** Capacités complètes (Mission 5, Mode libre et Mode Démo Animateur). */
 export const FULL_CAPABILITIES: MissionCapabilities = {
-  allowedBlockTypes: ['decision', 'api', 'llm', 'text', 'a2ui'],
+  allowedBlockTypes: ['decision', 'api', 'llm', 'text', 'image', 'video', 'a2ui'],
   a2uiComponents: ['card', 'carousel', 'gauge', 'actionButtons'],
   allowA2UIDataSourceSwitch: true,
   allowLlmThinkingSwitch: true,
@@ -66,6 +66,8 @@ function branchHasResponse(blocks: BotFlow['rootBlocks']): boolean {
   return blocks.some(
     (b) =>
       b.type === 'a2ui' ||
+      (b.type === 'image' && b.url.trim().length > 0) ||
+      (b.type === 'video' && b.url.trim().length > 0) ||
       (b.type === 'text' &&
         (b.mode === 'generated' ||
           b.template.trim().length > 0 ||
@@ -95,8 +97,8 @@ export const STARTER_BOT_FLOW: BotFlow = {
 
 /**
  * Les 5 Missions progressives de l'atelier BotLab (classe de 3ème) :
- * 1. Nom + accueil + Réponse Texte avec {{name}} et suggestions cliquables
- * 2. Routeur de décision (gemini-decision-1) + seuil + Sous le capot
+ * 1. Nom + accueil + Réponse Texte / Image / Vidéo avec {{name}} et suggestions
+ * 2. Branches programmatiques (règles) -> Modèle de décision (gemini-decision-1) + Sous le capot
  * 3. Appel API réelle (Météo, Séries, Pokémon, Nutrition)
  * 4. Cerveau LLM (texte généré) puis Interface A2UI
  * 5. Projet Architecte Solution complet + Score + Partager au tableau
@@ -104,14 +106,14 @@ export const STARTER_BOT_FLOW: BotFlow = {
 export const MISSIONS: MissionDefinition[] = [
   {
     id: 1,
-    title: 'Premier contact (Texte)',
-    subtitle: 'Mission 1 · Nom, accueil et suggestions',
+    title: 'Premier contact (Texte & Médias)',
+    subtitle: 'Mission 1 · Nom, accueil, texte, image ou vidéo',
     badge: 'Étape 1',
-    goal: 'Donne un nom et un message d’accueil à ton bot, ajoute un bloc Réponse Texte avec « Bonjour {{name}} » et au moins une suggestion cliquable, puis teste-le.',
-    hint: '1) Clique sur le bloc Entrée pour renommer ton bot et écrire son accueil. 2) Clique sur « + Réponse Texte », utilise « Bonjour {{name}} ! » et ajoute une suggestion. 3) Envoie un message à droite.',
-    unlockedSummary: 'Entrée Utilisateur · Réponse Texte + Suggestions',
+    goal: 'Donne un nom et un message d’accueil à ton bot, ajoute un bloc Texte avec « Bonjour {{name}} » et une suggestion cliquable (tu peux aussi ajouter une Image ou une Vidéo), puis teste-le.',
+    hint: '1) Clique sur Entrée pour renommer ton bot. 2) Ajoute un bloc Texte avec « Bonjour {{name}} ! » et une suggestion (et éventuellement Image ou Vidéo). 3) Teste dans le chat à droite.',
+    unlockedSummary: 'Entrée · Réponse Texte · Image · Vidéo',
     capabilities: {
-      allowedBlockTypes: ['text'],
+      allowedBlockTypes: ['text', 'image', 'video'],
       a2uiComponents: [],
       allowA2UIDataSourceSwitch: false,
       allowLlmThinkingSwitch: false,
@@ -148,8 +150,9 @@ export const MISSIONS: MissionDefinition[] = [
         id: 'm1-test',
         label: 'Tester le bot dans le simulateur de chat',
         check: (flow, progress) =>
-          getAllLeafBlocks(flow).some((b) => b.type === 'text') &&
-          progress.testedCount >= 1,
+          getAllLeafBlocks(flow).some(
+            (b) => b.type === 'text' || b.type === 'image' || b.type === 'video',
+          ) && progress.testedCount >= 1,
       },
     ],
     starterFlow: structuredClone(STARTER_BOT_FLOW),
@@ -177,14 +180,14 @@ export const MISSIONS: MissionDefinition[] = [
   },
   {
     id: 2,
-    title: 'Le routeur de décision',
-    subtitle: 'Mission 2 · Aiguillage et seuil de confiance',
+    title: 'Règles → Modèle de décision',
+    subtitle: 'Mission 2 · Branches programmatiques et passage à l’IA',
     badge: 'Étape 2',
-    goal: 'Ajoute le Routeur Décision (gemini-decision-1) avec 2 branches, place une Réponse Texte dans chaque branche, règle le seuil de confiance pour détecter une phrase ambiguë, puis ouvre « Voir sous le capot ».',
-    hint: 'Ajoute « + Routeur Décision », règle le seuil vers 75 %, place un bloc Texte rempli dans chaque branche, envoie « Ça va ? » et clique sur « Voir sous le capot ».',
-    unlockedSummary: '+ Routeur Décision (0 token sortie) · + Voir sous le capot',
+    goal: 'Crée un arbre à 2 branches (Texte, Image ou Vidéo dans chaque branche), observe la différence entre Règles par mots-clés et Modèle de décision IA, teste une phrase ambiguë puis ouvre « Voir sous le capot ».',
+    hint: 'Ajoute des « Branches (Règles) » (ex. Vidéo / Image), teste une phrase reformulée pour voir la limite des règles, puis bascule sur « Modèle de décision (IA) », envoie « Ça va ? » et clique sur « Voir sous le capot ».',
+    unlockedSummary: '+ Branches (Règles) ⇄ Modèle de décision (IA) · + Voir sous le capot',
     capabilities: {
-      allowedBlockTypes: ['decision', 'text'],
+      allowedBlockTypes: ['decision', 'text', 'image', 'video'],
       a2uiComponents: [],
       allowA2UIDataSourceSwitch: false,
       allowLlmThinkingSwitch: false,
@@ -196,17 +199,23 @@ export const MISSIONS: MissionDefinition[] = [
     checklist: [
       {
         id: 'm2-router',
-        label: 'Ajouter un Routeur Décision avec au moins 2 branches',
+        label: 'Ajouter un aiguillage avec au moins 2 branches',
         check: (flow) =>
           flow.decision !== null && flow.decision.branches.length >= 2,
       },
       {
         id: 'm2-branch-blocks',
-        label: 'Placer une réponse non vide dans chaque branche du routeur',
+        label: 'Placer une réponse (Texte, Image ou Vidéo) dans chaque branche',
         check: (flow) =>
           flow.decision !== null &&
           flow.decision.branches.length >= 2 &&
           flow.decision.branches.every((br) => branchHasResponse(br.blocks)),
+      },
+      {
+        id: 'm2-ai-mode',
+        label: 'Activer le Modèle de décision (IA) pour comprendre les phrases libres',
+        check: (flow) =>
+          flow.decision !== null && (flow.decision.mode ?? 'ai') === 'ai',
       },
       {
         id: 'm2-uncertain',
@@ -293,7 +302,7 @@ export const MISSIONS: MissionDefinition[] = [
     hint: 'Sélectionne une branche du Routeur, clique sur « + Appel API », choisis un service (ex. Météo ou Pokémon) puis ajoute un bloc « Réponse Texte » (mode Résultat de l’API).',
     unlockedSummary: '+ Appel API (Météo, Séries, Pokémon, Nutrition)',
     capabilities: {
-      allowedBlockTypes: ['decision', 'api', 'text'],
+      allowedBlockTypes: ['decision', 'api', 'text', 'image', 'video'],
       a2uiComponents: [],
       allowA2UIDataSourceSwitch: false,
       allowLlmThinkingSwitch: false,
@@ -428,7 +437,7 @@ export const MISSIONS: MissionDefinition[] = [
     hint: 'Dans ta branche API, ajoute « + Cerveau LLM » (choisis un rôle), puis ajoute « + Interface A2UI » avec au moins 2 composants cochés.',
     unlockedSummary: '+ Cerveau LLM (gemini-3.5-flash-lite) · + Interface A2UI complète',
     capabilities: {
-      allowedBlockTypes: ['decision', 'api', 'llm', 'a2ui', 'text'],
+      allowedBlockTypes: ['decision', 'api', 'llm', 'a2ui', 'text', 'image', 'video'],
       a2uiComponents: ['card', 'carousel', 'gauge', 'actionButtons'],
       allowA2UIDataSourceSwitch: true,
       allowLlmThinkingSwitch: true,

@@ -1,5 +1,6 @@
 import {
   API_PROVIDER_META,
+  isSafeHttpsUrl,
   type ApiProvider,
   type BotFlow,
   type DecisionBranch,
@@ -7,20 +8,28 @@ import {
 } from '@shared/bot';
 import type { MissionCapabilities } from '@shared/missions';
 import {
+  AlertTriangle,
   Brain,
+  Code2,
+  Film,
   GitBranch,
   Globe,
+  Image as ImageIcon,
   LayoutGrid,
   MessageSquare,
   Plus,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   UserCheck,
 } from 'lucide-react';
+import { IMAGE_PRESETS, VIDEO_PRESETS } from '../../lib/mediaPresets';
 
 export type SelectedBlockRef =
   | { kind: 'input' }
   | { kind: 'decision' }
+  | { kind: 'branchHeader'; branchId: string }
+  | { kind: 'uncertain' }
   | { kind: 'rootLeaf'; blockId: string }
   | { kind: 'branchLeaf'; branchId: string; blockId: string };
 
@@ -183,46 +192,102 @@ export function BlockInspector({
       });
     };
 
+    const isRulesMode = (decision.mode ?? 'ai') === 'rules';
+
     return (
-      <div className="rounded-2xl border border-amber-300 bg-white p-4 shadow-xs space-y-4">
-        <div className="flex items-center gap-2 text-amber-700 font-extrabold text-xs uppercase tracking-wider">
-          <GitBranch className="w-4 h-4" />
-          <span>Configuration · Seuil &amp; Branches</span>
+      <div className="rounded-2xl border border-indigo-200 bg-white p-4 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-indigo-700 font-extrabold text-xs uppercase tracking-wider">
+            <GitBranch className="w-4 h-4" />
+            <span>Configuration · Aiguillage &amp; Branches</span>
+          </div>
+
+          {/* Basculeur 1 clic Règles programmatiques <-> Modèle de décision IA */}
+          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+            <button
+              id="btn-router-mode-rules"
+              type="button"
+              onClick={() =>
+                onChangeFlow({
+                  ...flow,
+                  decision: { ...decision, mode: 'rules' },
+                })
+              }
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
+                isRulesMode
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Code2 className="w-3 h-3" />
+              <span>Règles (Mots-clés)</span>
+            </button>
+            <button
+              id="btn-router-mode-ai"
+              type="button"
+              onClick={() =>
+                onChangeFlow({
+                  ...flow,
+                  decision: { ...decision, mode: 'ai' },
+                })
+              }
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
+                !isRulesMode
+                  ? 'bg-amber-500 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>Modèle de décision (IA)</span>
+            </button>
+          </div>
         </div>
 
-        {/* Curseur Seuil de confiance */}
-        <div className="rounded-xl bg-amber-50/70 border border-amber-200 p-3 space-y-2">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600" />
-              <span>Seuil de confiance minimum (anti-hallucination)</span>
-            </label>
-            <span className="font-mono text-sm font-extrabold text-amber-700">
-              {Math.round(decision.confidenceThreshold * 100)} %
-            </span>
+        {isRulesMode ? (
+          <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3 space-y-1">
+            <div className="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
+              <Code2 className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Branches programmatiques (0 token · 1 ms)</span>
+            </div>
+            <p className="text-[11px] text-indigo-900 leading-relaxed">
+              Le bot compare le message aux <strong>mots-clés exacts</strong> de chaque branche. Rapide et prévisible, mais échoue si l’utilisateur reformule sa phrase. Bascule sur <strong>Modèle de décision (IA)</strong> pour comprendre le langage naturel !
+            </p>
           </div>
-          <input
-            id="studio-confidence-slider"
-            type="range"
-            min={50}
-            max={95}
-            step={1}
-            value={Math.round(decision.confidenceThreshold * 100)}
-            onChange={(e) =>
-              onChangeFlow({
-                ...flow,
-                decision: {
-                  ...decision,
-                  confidenceThreshold: Number(e.target.value) / 100,
-                },
-              })
-            }
-            className="w-full accent-amber-600 cursor-pointer"
-          />
-          <p className="text-[11px] text-amber-900">
-            Sous ce seuil, le routeur bascule vers l’onglet <strong>« Pas sûr »</strong>.
-          </p>
-        </div>
+        ) : (
+          /* Curseur Seuil de confiance */
+          <div className="rounded-xl bg-amber-50/70 border border-amber-200 p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600" />
+                <span>Seuil de confiance minimum (gemini-decision-1)</span>
+              </label>
+              <span className="font-mono text-sm font-extrabold text-amber-700">
+                {Math.round(decision.confidenceThreshold * 100)} %
+              </span>
+            </div>
+            <input
+              id="studio-confidence-slider"
+              type="range"
+              min={50}
+              max={95}
+              step={1}
+              value={Math.round(decision.confidenceThreshold * 100)}
+              onChange={(e) =>
+                onChangeFlow({
+                  ...flow,
+                  decision: {
+                    ...decision,
+                    confidenceThreshold: Number(e.target.value) / 100,
+                  },
+                })
+              }
+              className="w-full accent-amber-600 cursor-pointer"
+            />
+            <p className="text-[11px] text-amber-900">
+              Sous ce seuil, le modèle bascule vers la voie <strong>« Pas sûr »</strong> au lieu d’inventer.
+            </p>
+          </div>
+        )}
 
         {/* Liste des 2 à 4 branches */}
         <div className="space-y-2">
@@ -234,7 +299,7 @@ export function BlockInspector({
               <button
                 type="button"
                 onClick={addBranch}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-bold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Ajouter une branche</span>
@@ -252,18 +317,37 @@ export function BlockInspector({
                   type="text"
                   value={br.name}
                   onChange={(e) => updateBranch(br.id, { name: e.target.value })}
-                  placeholder="Nom (ex. Météo)"
+                  placeholder="Nom (ex. Vidéo)"
                   maxLength={40}
-                  className="w-full sm:w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold focus:outline-none focus:border-amber-500"
+                  className="w-full sm:w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold focus:outline-none focus:border-indigo-500"
                 />
-                <input
-                  type="text"
-                  value={br.description}
-                  onChange={(e) => updateBranch(br.id, { description: e.target.value })}
-                  placeholder="Description courte pour le routeur de décision…"
-                  maxLength={160}
-                  className="w-full flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:border-amber-500"
-                />
+                {isRulesMode ? (
+                  <input
+                    type="text"
+                    value={(br.keywords ?? [br.name.toLowerCase()]).join(', ')}
+                    onChange={(e) =>
+                      updateBranch(br.id, {
+                        keywords: e.target.value
+                          .split(',')
+                          .map((k) => k.trim())
+                          .filter(Boolean)
+                          .slice(0, 8),
+                      })
+                    }
+                    placeholder="Mots-clés séparés par des virgules (ex. video, film)"
+                    maxLength={180}
+                    className="w-full flex-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs font-mono focus:outline-none focus:border-indigo-500"
+                  />
+                ) : (
+                  <input
+                    type="text"
+                    value={br.description}
+                    onChange={(e) => updateBranch(br.id, { description: e.target.value })}
+                    placeholder="Description de l’intention pour gemini-decision-1…"
+                    maxLength={160}
+                    className="w-full flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:border-amber-500"
+                  />
+                )}
                 {decision.branches.length > 2 && (
                   <button
                     type="button"
@@ -278,6 +362,152 @@ export function BlockInspector({
             ))}
           </div>
         </div>
+      </div>
+    );
+  }
+
+  // 2b. Inspecteur : En-tête déclencheur d'une branche (Règle / Intent)
+  if (selected.kind === 'branchHeader' && flow.decision) {
+    const decision = flow.decision;
+    const branch = decision.branches.find((b) => b.id === selected.branchId);
+    if (!branch) return null;
+    const isRulesMode = (decision.mode ?? 'ai') === 'rules';
+
+    const updateThisBranch = (patch: Partial<DecisionBranch>) => {
+      onChangeFlow({
+        ...flow,
+        decision: {
+          ...decision,
+          branches: decision.branches.map((br) =>
+            br.id === branch.id ? { ...br, ...patch } : br,
+          ),
+        },
+      });
+    };
+
+    const removeThisBranch = () => {
+      if (decision.branches.length <= 2) return;
+      onChangeFlow({
+        ...flow,
+        decision: {
+          ...decision,
+          branches: decision.branches.filter((br) => br.id !== branch.id),
+        },
+      });
+    };
+
+    return (
+      <div className="rounded-2xl border border-indigo-300 bg-white p-4 shadow-xs space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-indigo-700 font-extrabold text-xs uppercase tracking-wider">
+            {isRulesMode ? <Code2 className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
+            <span>
+              Branche « {branch.name} » ·{' '}
+              {isRulesMode ? 'Déclencheur par mots-clés' : 'Intention Modèle de décision'}
+            </span>
+          </div>
+          {decision.branches.length > 2 && (
+            <button
+              type="button"
+              onClick={removeThisBranch}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-[11px] font-bold cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Supprimer la branche</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Nom de la branche
+            </label>
+            <input
+              type="text"
+              value={branch.name}
+              onChange={(e) => updateThisBranch({ name: e.target.value })}
+              maxLength={40}
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Mots-clés (mode Règles, séparés par des virgules)
+            </label>
+            <input
+              type="text"
+              value={(branch.keywords ?? [branch.name.toLowerCase()]).join(', ')}
+              onChange={(e) =>
+                updateThisBranch({
+                  keywords: e.target.value
+                    .split(',')
+                    .map((k) => k.trim())
+                    .filter(Boolean)
+                    .slice(0, 8),
+                })
+              }
+              placeholder="ex. video, film, clip"
+              maxLength={180}
+              className="w-full px-3 py-2 rounded-lg border border-indigo-200 text-xs font-mono focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">
+            Description de l’intention (utilisée par le Modèle de décision IA)
+          </label>
+          <input
+            type="text"
+            value={branch.description}
+            onChange={(e) => updateThisBranch({ description: e.target.value })}
+            placeholder="Décris quelles demandes doivent aller dans cette branche…"
+            maxLength={160}
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // 2c. Inspecteur : Voie de sécurité « Pas sûr / Inconnu »
+  if (selected.kind === 'uncertain' && flow.decision) {
+    const decision = flow.decision;
+    const isRulesMode = (decision.mode ?? 'ai') === 'rules';
+    return (
+      <div className="rounded-2xl border border-amber-300 bg-white p-4 shadow-xs space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-amber-800 font-extrabold text-xs uppercase tracking-wider">
+            <AlertTriangle className="w-4 h-4 text-amber-600" />
+            <span>Voie « Pas sûr / Inconnu »</span>
+          </div>
+          <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+            {isRulesMode
+              ? 'Aucun mot-clé reconnu'
+              : `Confiance < ${Math.round(decision.confidenceThreshold * 100)} %`}
+          </span>
+        </div>
+        <label
+          htmlFor="uncertain-branch-message"
+          className="block text-xs font-bold text-slate-700"
+        >
+          Message envoyé pour demander une précision (au lieu d’inventer) :
+        </label>
+        <textarea
+          id="uncertain-branch-message"
+          rows={2}
+          value={decision.uncertainMessage}
+          onChange={(e) =>
+            onChangeFlow({
+              ...flow,
+              decision: { ...decision, uncertainMessage: e.target.value },
+            })
+          }
+          maxLength={240}
+          placeholder="Ex. Peux-tu préciser ta question ?"
+          className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-amber-500"
+        />
       </div>
     );
   }
@@ -752,6 +982,211 @@ export function BlockInspector({
                     type="button"
                     onClick={() => removeSuggestion(idx)}
                     title="Supprimer cette suggestion"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // 5b. Inspecteur : Réponse Image ou Réponse Vidéo
+  if (leaf.type === 'image' || leaf.type === 'video') {
+    const isImage = leaf.type === 'image';
+    const presets = isImage ? IMAGE_PRESETS : VIDEO_PRESETS;
+    const urlValid = isSafeHttpsUrl(leaf.url);
+    const suggestions = leaf.suggestions ?? [];
+
+    const addSuggestion = (value: string) => {
+      if (suggestions.length >= 4) return;
+      const clean = value.trim();
+      if (!clean) return;
+      updateLeaf((b) =>
+        b.type === 'image' || b.type === 'video'
+          ? { ...b, suggestions: [...(b.suggestions ?? []), clean] }
+          : b,
+      );
+    };
+
+    const removeSuggestion = (idx: number) => {
+      updateLeaf((b) =>
+        b.type === 'image' || b.type === 'video'
+          ? {
+              ...b,
+              suggestions: (b.suggestions ?? []).filter((_, i) => i !== idx),
+            }
+          : b,
+      );
+    };
+
+    return (
+      <div
+        className={`rounded-2xl border bg-white p-4 shadow-xs space-y-3.5 ${
+          isImage ? 'border-teal-200' : 'border-purple-200'
+        }`}
+      >
+        <div
+          className={`flex items-center gap-2 font-extrabold text-xs uppercase tracking-wider ${
+            isImage ? 'text-teal-700' : 'text-purple-700'
+          }`}
+        >
+          {isImage ? (
+            <ImageIcon className="w-4 h-4" />
+          ) : (
+            <Film className="w-4 h-4" />
+          )}
+          <span>
+            Configuration · {isImage ? 'Réponse Image' : 'Réponse Vidéo'}
+          </span>
+        </div>
+
+        {/* Presets 1-clic */}
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-bold text-slate-600">
+            Exemples prêts à l’emploi (1 clic) :
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {presets.map((preset) => {
+              const active = leaf.url === preset.url;
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() =>
+                    updateLeaf((b) =>
+                      b.type === 'image' || b.type === 'video'
+                        ? {
+                            ...b,
+                            url: preset.url,
+                            caption: b.caption.trim() ? b.caption : preset.caption,
+                          }
+                        : b,
+                    )
+                  }
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                    active
+                      ? isImage
+                        ? 'bg-teal-600 text-white'
+                        : 'bg-purple-600 text-white'
+                      : isImage
+                        ? 'bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200'
+                        : 'bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* URL HTTPS */}
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-slate-700">
+            Lien direct {isImage ? 'de l’image' : 'de la vidéo (.mp4 / .webm)'} (HTTPS)
+          </label>
+          <input
+            type="url"
+            value={leaf.url}
+            onChange={(e) =>
+              updateLeaf((b) =>
+                b.type === 'image' || b.type === 'video'
+                  ? { ...b, url: e.target.value }
+                  : b,
+              )
+            }
+            placeholder={
+              isImage
+                ? 'https://…/photo.jpg'
+                : 'https://…/video.mp4'
+            }
+            maxLength={600}
+            className={`w-full px-3 py-2 rounded-lg border text-xs font-mono focus:outline-none ${
+              urlValid
+                ? 'border-slate-200 focus:border-indigo-500'
+                : 'border-rose-300 bg-rose-50/40 focus:border-rose-500'
+            }`}
+          />
+          {!urlValid && (
+            <p className="text-[11px] font-semibold text-rose-600">
+              Pour la sécurité, utilise uniquement une URL commençant par https://
+            </p>
+          )}
+        </div>
+
+        {/* Légende optionnelle */}
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">
+            Légende sous {isImage ? 'l’image' : 'la vidéo'} (optionnelle, supporte{' '}
+            <code className="font-mono text-blue-700">{'{{name}}'}</code>)
+          </label>
+          <input
+            type="text"
+            value={leaf.caption}
+            onChange={(e) =>
+              updateLeaf((b) =>
+                b.type === 'image' || b.type === 'video'
+                  ? { ...b, caption: e.target.value }
+                  : b,
+              )
+            }
+            placeholder={
+              isImage
+                ? 'Ex. Voici un train à grande vitesse !'
+                : 'Ex. Regarde cet extrait vidéo !'
+            }
+            maxLength={240}
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-indigo-500"
+          />
+        </div>
+
+        {/* Suggestions optionnelles sous le média */}
+        <div className="pt-2 border-t border-slate-100 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-700">
+              Boutons de suite ({suggestions.length}/4)
+            </span>
+            {suggestions.length < 4 && (
+              <button
+                type="button"
+                onClick={() => addSuggestion('Autre exemple')}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Ajouter</span>
+              </button>
+            )}
+          </div>
+          {suggestions.length > 0 && (
+            <div className="space-y-1.5">
+              {suggestions.map((s, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={s}
+                    onChange={(e) =>
+                      updateLeaf((b) =>
+                        b.type === 'image' || b.type === 'video'
+                          ? {
+                              ...b,
+                              suggestions: (b.suggestions ?? []).map((x, i) =>
+                                i === idx ? e.target.value : x,
+                              ),
+                            }
+                          : b,
+                      )
+                    }
+                    maxLength={80}
+                    className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-indigo-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeSuggestion(idx)}
                     className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

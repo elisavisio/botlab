@@ -524,7 +524,12 @@ export async function executeBotFlow(params: {
     llmText: string | null;
     replyText: string | undefined;
     replySuggestions: string[] | undefined;
-    replyMessages: Array<{ text: string; suggestions?: string[] }>;
+    replyMessages: Array<{
+      text: string;
+      imageUrl?: string;
+      videoUrl?: string;
+      suggestions?: string[];
+    }>;
     handledWelcomeTurn: boolean;
     a2ui: A2UIPayload | null;
     a2uiValidated: boolean;
@@ -699,6 +704,54 @@ export async function executeBotFlow(params: {
                   ? 'Message statique'
                   : 'Synthèse texte',
         });
+      } else if (block.type === 'image' || block.type === 'video') {
+        const t0 = Date.now();
+        const safeUrl =
+          block.url.trim().startsWith('https://') ? block.url.trim() : '';
+        const resolvedCaption = block.caption
+          .trim()
+          .replace(/\{\{(name|prenom)\}\}/gi, studentName || 'Élève');
+        const cleanSuggestions = (block.suggestions ?? [])
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 4);
+
+        if (safeUrl || resolvedCaption || cleanSuggestions.length > 0) {
+          ctx.replyMessages.push({
+            text: resolvedCaption,
+            ...(block.type === 'image' && safeUrl ? { imageUrl: safeUrl } : {}),
+            ...(block.type === 'video' && safeUrl ? { videoUrl: safeUrl } : {}),
+            suggestions: cleanSuggestions.length > 0 ? cleanSuggestions : undefined,
+          });
+
+          const nonEmptyTexts = ctx.replyMessages
+            .map((m) => m.text)
+            .filter((t) => t.length > 0);
+          ctx.replyText =
+            nonEmptyTexts.length > 0
+              ? nonEmptyTexts.join('\n\n')
+              : block.type === 'image'
+                ? 'Image envoyée'
+                : 'Vidéo envoyée';
+          const allSuggestions = ctx.replyMessages.flatMap(
+            (m) => m.suggestions ?? [],
+          );
+          ctx.replySuggestions =
+            allSuggestions.length > 0 ? allSuggestions.slice(0, 6) : undefined;
+        }
+
+        steps.push({
+          blockId: block.id,
+          blockType: block.type,
+          label: block.type === 'image' ? 'Réponse Image' : 'Réponse Vidéo',
+          status: 'ok',
+          latencyMs: Math.max(1, Date.now() - t0),
+          detail: safeUrl
+            ? resolvedCaption
+              ? `${block.type === 'image' ? 'Image' : 'Vidéo'} HTTPS · « ${resolvedCaption.slice(0, 42)} »`
+              : `${block.type === 'image' ? 'Image' : 'Vidéo'} HTTPS prête`
+            : 'Aucune URL média renseignée',
+        });
       } else if (block.type === 'a2ui') {
         const t0 = Date.now();
         const built = buildValidatedA2UIPayload({
@@ -726,30 +779,96 @@ export async function executeBotFlow(params: {
     await runLeafBlocks(flow.rootBlocks, 'root');
   }
 
-  // 2. Exécute le Routeur Décision (gemini-decision-1) s'il est présent
+  // 2. Exécute l'Aiguillage (Règles programmatiques OU Modèle de décision gemini-decision-1) s'il est présent
   //    Si le Tour 1 vient d'exécuter un bloc d'accueil dédié, la conversation passe à l'état « En discussion » pour les messages suivants.
   if (flow.decision && ctx.handledWelcomeTurn && conversationTurn === 1) {
     steps.push({
       blockId: flow.decision.id,
       blockType: 'decision',
-      label: 'Routeur Décision (en attente)',
+      label:
+        (flow.decision.mode ?? 'ai') === 'rules'
+          ? 'Branches programmatiques (en attente)'
+          : 'Modèle de décision (en attente)',
       status: 'skipped',
       latencyMs: 0,
-      detail: 'Tour 1 consacré à l’accueil — le routeur traitera les messages suivants',
+      detail: 'Tour 1 consacré à l’accueil — l’aiguillage traitera les messages suivants',
     });
   } else if (flow.decision) {
     const decisionBlock = flow.decision;
+    const isRulesMode = (decisionBlock.mode ?? 'ai') === 'rules';
     traversedBlockIds.push(decisionBlock.id);
 
-    const decision = await routeWithDecisionModel(
-      message,
-      decisionBlock.branches.map((b) => ({
-        id: b.id,
-        name: b.name,
-        description: b.description,
-      })),
-      decisionBlock.confidenceThreshold,
-    );
+    let decision: DecisionTrace;
+
+    if (isRulesMode) {
+      // Routage programmatique déterministe (mots-clés exacts, 0 token, ~1 ms)
+      const normalize = (s: string) =>
+        s
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+      const normMsg = normalize(message);
+      let matchedBranchId: string | null = null;
+      let matchedKeyword = '';
+
+      for (const br of decisionBlock.branches) {
+        const keywords =
+          br.keywords && br.keywords.length > 0 ? br.keywords : [br.name];
+        for (const rawKw of keywords) {
+          const kw = normalize(rawKw);
+          if (!kw) continue;
+          if (
+            normMsg === kw ||
+            normMsg.split(' ').includes(kw) ||
+            (kw.includes(' ') && normMsg.includes(kw))
+          ) {
+            matchedBranchId = br.id;
+            matchedKeyword = rawKw;
+            break;
+          }
+        }
+        if (matchedBranchId) break;
+      }
+
+      const matchedBranch = decisionBlock.branches.find(
+        (b) => b.id === matchedBranchId,
+      );
+      const probabilities = decisionBlock.branches.map((b) => ({
+        branchId: b.id,
+        branchName: b.name,
+        probability: b.id === matchedBranchId ? 1 : 0,
+      }));
+
+      decision = {
+        model: 'regles-mots-cles',
+        mode: 'rules',
+        latencyMs: 1,
+        inputTokens: 0,
+        outputTokens: 0,
+        threshold: 1,
+        topBranchId: matchedBranch?.id ?? decisionBlock.branches[0].id,
+        topBranchName:
+          matchedBranch?.name ??
+          (matchedKeyword || decisionBlock.branches[0].name),
+        confidence: matchedBranch ? 1 : 0,
+        isUncertain: !matchedBranch,
+        probabilities,
+      };
+    } else {
+      decision = await routeWithDecisionModel(
+        message,
+        decisionBlock.branches.map((b) => ({
+          id: b.id,
+          name: b.name,
+          description: b.description,
+        })),
+        decisionBlock.confidenceThreshold,
+      );
+    }
 
     ctx.decisionTrace = decision;
     ctx.decisionInputTokens = decision.inputTokens;
@@ -761,34 +880,57 @@ export async function executeBotFlow(params: {
       steps.push({
         blockId: decisionBlock.id,
         blockType: 'decision',
-        label: 'Routeur Décision (Pas sûr)',
+        label: isRulesMode
+          ? 'Règles programmatiques (Inconnu)'
+          : 'Modèle de décision (Pas sûr)',
         status: 'uncertain',
         latencyMs: decision.latencyMs,
-        detail: `Confiance ${Math.round(decision.confidence * 100)} % < seuil ${Math.round(
-          decision.threshold * 100,
-        )} % -> demande de précision`,
+        detail: isRulesMode
+          ? 'Aucun mot-clé exact reconnu — passe au Modèle de décision (IA) pour comprendre les phrases libres'
+          : `Confiance ${Math.round(decision.confidence * 100)} % < seuil ${Math.round(
+              decision.threshold * 100,
+            )} % -> demande de précision`,
       });
 
       // Génère une carte A2UI claire avec des boutons pour guider l'utilisateur sans halluciner !
       ctx.replyText = decisionBlock.uncertainMessage;
-      const clarificationButtons = decisionBlock.branches.slice(0, 4).map((b, idx) => ({
-        label: b.name.slice(0, 40),
-        payload: `Je veux des infos sur : ${b.name}`,
-        variant: (idx === 0 ? 'primary' : 'secondary') as 'primary' | 'secondary',
-      }));
+      const clarificationButtons = decisionBlock.branches.slice(0, 4).map((b, idx) => {
+        const firstKeyword =
+          isRulesMode && b.keywords && b.keywords.length > 0
+            ? b.keywords[0]
+            : b.name;
+        return {
+          label: b.name.slice(0, 40),
+          payload: isRulesMode ? firstKeyword : `Je veux des infos sur : ${b.name}`,
+          variant: (idx === 0 ? 'primary' : 'secondary') as 'primary' | 'secondary',
+        };
+      });
 
       const clarificationPayload: A2UIPayload = {
         schemaVersion: 'a2ui/v1',
-        surfaceTitle: 'Demande de précision (anti-hallucination)',
+        surfaceTitle: isRulesMode
+          ? 'Mot-clé non reconnu (Règles)'
+          : 'Demande de précision (anti-hallucination)',
         components: [
           {
             type: 'card',
-            title: 'Je préfère vérifier avec toi !',
-            subtitle: `Confiance détectée : ${Math.round(decision.confidence * 100)} % (seuil : ${Math.round(
-              decision.threshold * 100,
-            )} %)`,
+            title: isRulesMode
+              ? 'Mot-clé non reconnu'
+              : 'Je préfère vérifier avec toi !',
+            subtitle: isRulesMode
+              ? 'Mode Règles programmatiques : aucun mot-clé exact ne correspond.'
+              : `Confiance détectée : ${Math.round(decision.confidence * 100)} % (seuil : ${Math.round(
+                  decision.threshold * 100,
+                )} %)`,
             description: decisionBlock.uncertainMessage,
-            badges: [{ label: 'Anti-hallucination actif', tone: 'warning' }],
+            badges: [
+              {
+                label: isRulesMode
+                  ? 'Règles strictes · 0 token'
+                  : 'Anti-hallucination actif',
+                tone: 'warning',
+              },
+            ],
           },
           {
             type: 'action_buttons',
@@ -812,10 +954,14 @@ export async function executeBotFlow(params: {
       steps.push({
         blockId: decisionBlock.id,
         blockType: 'decision',
-        label: `Routeur -> ${decision.topBranchName}`,
+        label: isRulesMode
+          ? `Règle -> ${decision.topBranchName}`
+          : `Décision IA -> ${decision.topBranchName}`,
         status: 'ok',
         latencyMs: decision.latencyMs,
-        detail: `Confiance ${Math.round(decision.confidence * 100)} % · 0 token de sortie`,
+        detail: isRulesMode
+          ? 'Correspondance mot-clé exacte · 0 token · 1 ms'
+          : `Confiance ${Math.round(decision.confidence * 100)} % · 0 token de sortie`,
       });
 
       if (targetBranch) {

@@ -53,7 +53,29 @@ export const API_PROVIDER_META: Record<
 };
 
 /**
- * Les 6 types de blocs du Studio visuel BotLab.
+ * Validation stricte d'URL média (HTTPS uniquement ou vide en cours d'édition).
+ */
+export function isSafeHttpsUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+const SafeMediaUrlSchema = z
+  .string()
+  .max(600)
+  .default('')
+  .refine((v) => isSafeHttpsUrl(v), {
+    message: 'Seules les URL HTTPS sécurisées sont autorisées.',
+  });
+
+/**
+ * Les types de blocs du Studio visuel BotLab (simplifiés et pédagogiques).
  */
 export const BlockTypeSchema = z.enum([
   'input',
@@ -61,6 +83,8 @@ export const BlockTypeSchema = z.enum([
   'api',
   'llm',
   'text',
+  'image',
+  'video',
   'a2ui',
 ]);
 export type BlockType = z.infer<typeof BlockTypeSchema>;
@@ -90,6 +114,22 @@ export const TextBlockSchema = z.object({
   suggestions: z.array(z.string().trim().min(1).max(80)).max(4).default([]),
   /** Quand exécuter ce bloc s'il est placé avant un Routeur : auto (défaut) = 1er message uniquement si routeur présent */
   trigger: z.enum(['auto', 'first_turn', 'always']).optional(),
+});
+
+export const ImageBlockSchema = z.object({
+  id: z.string().min(1),
+  type: z.literal('image'),
+  url: SafeMediaUrlSchema,
+  caption: z.string().max(240).default(''),
+  suggestions: z.array(z.string().trim().min(1).max(80)).max(4).default([]),
+});
+
+export const VideoBlockSchema = z.object({
+  id: z.string().min(1),
+  type: z.literal('video'),
+  url: SafeMediaUrlSchema,
+  caption: z.string().max(240).default(''),
+  suggestions: z.array(z.string().trim().min(1).max(80)).max(4).default([]),
 });
 
 export const A2UIButtonDraftSchema = z.object({
@@ -124,27 +164,34 @@ export const LeafBlockSchema = z.discriminatedUnion('type', [
   ApiBlockSchema,
   LlmBlockSchema,
   TextBlockSchema,
+  ImageBlockSchema,
+  VideoBlockSchema,
   A2UIBlockSchema,
 ]);
 export type LeafBlock = z.infer<typeof LeafBlockSchema>;
 
 /**
- * Branche d'un bloc Routeur Décision (gemini-decision-1).
+ * Branche d'un bloc Aiguillage (Règles programmatiques ou Modèle de décision IA).
  */
 export const DecisionBranchSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(40),
   description: z.string().min(1).max(160),
+  /** Mots-clés exacts utilisés en mode Branches programmatiques (règles) */
+  keywords: z.array(z.string().trim().min(1).max(60)).max(8).optional(),
   blocks: z.array(LeafBlockSchema).max(6).default([]),
 });
 export type DecisionBranch = z.infer<typeof DecisionBranchSchema>;
 
 /**
- * Bloc Routeur Décision (gemini-decision-1).
+ * Bloc Aiguillage : basculable en 1 clic entre « Règles programmatiques » (mots-clés)
+ * et « Modèle de décision IA » (gemini-decision-1 avec seuil de confiance).
  */
 export const DecisionBlockSchema = z.object({
   id: z.string().min(1),
   type: z.literal('decision'),
+  /** 'rules' = branches programmatiques (mots-clés exacts), 'ai' = modèle de décision gemini-decision-1 (défaut) */
+  mode: z.enum(['rules', 'ai']).optional(),
   confidenceThreshold: z.number().min(0.5).max(0.95).default(0.75),
   branches: z.array(DecisionBranchSchema).min(2).max(4),
   uncertainMessage: z
@@ -174,7 +221,7 @@ export type InputBlock = z.infer<typeof InputBlockSchema>;
 /**
  * Définition complète d'un bot conçu dans le Studio BotLab.
  * Structure volontairement claire et arborescente :
- * Entrée -> blocs racine (linéaires) -> éventuel Routeur Décision avec ses branches + branche « Pas sûr ».
+ * Entrée -> blocs racine (linéaires) -> éventuel Aiguillage (Règles ou Modèle de décision) avec ses branches + « Pas sûr ».
  */
 export const BotFlowSchema = z.object({
   id: z.string().min(1),
@@ -183,13 +230,13 @@ export const BotFlowSchema = z.object({
   input: InputBlockSchema,
   /** Blocs simples exécutés directement si aucun routeur n'est présent (ou avant le routeur) */
   rootBlocks: z.array(LeafBlockSchema).max(6).default([]),
-  /** Bloc routeur optionnel (gemini-decision-1) avec 2 à 4 branches + branche incertaine */
+  /** Bloc aiguillage optionnel (règles programmatiques ou gemini-decision-1) avec 2 à 4 branches + voie incertaine */
   decision: DecisionBlockSchema.nullable().default(null),
 });
 export type BotFlow = z.infer<typeof BotFlowSchema>;
 
 /**
- * Résultat d'une décision gemini-decision-1 (ou fallback local).
+ * Résultat d'une décision (règles programmatiques ou gemini-decision-1 / fallback local).
  */
 export const DecisionProbabilitySchema = z.object({
   branchId: z.string(),
@@ -199,7 +246,7 @@ export const DecisionProbabilitySchema = z.object({
 
 export const DecisionTraceSchema = z.object({
   model: z.string(),
-  mode: z.enum(['live', 'demo_fallback']),
+  mode: z.enum(['live', 'demo_fallback', 'rules']),
   latencyMs: z.number(),
   inputTokens: z.number(),
   outputTokens: z.literal(0),
@@ -266,6 +313,8 @@ export const BotExecutionResultSchema = z.object({
     .array(
       z.object({
         text: z.string(),
+        imageUrl: z.string().optional(),
+        videoUrl: z.string().optional(),
         suggestions: z.array(z.string()).optional(),
       }),
     )
@@ -307,12 +356,14 @@ export function computeArchitectScore(flow: BotFlow): ArchitectScore {
   ];
 
   const hasDecision = flow.decision !== null;
+  const isAiDecision = hasDecision && (flow.decision?.mode ?? 'ai') === 'ai';
   const branchCount = flow.decision?.branches.length ?? 0;
   const apiProviders = new Set(
     allBlocks.filter((b) => b.type === 'api').map((b) => b.provider),
   );
   const a2uiBlocks = allBlocks.filter((b) => b.type === 'a2ui');
   const llmBlocks = allBlocks.filter((b) => b.type === 'llm');
+  const hasMedia = allBlocks.some((b) => b.type === 'image' || b.type === 'video');
 
   const hasA2UI = a2uiBlocks.length > 0;
   const hasRichA2UI = a2uiBlocks.some(
@@ -325,9 +376,10 @@ export function computeArchitectScore(flow: BotFlow): ArchitectScore {
   );
   const hasActionButtons = a2uiBlocks.some((b) => b.components.actionButtons);
 
-  // 1. UX (A2UI, boutons cliquables, variété)
+  // 1. UX (A2UI, média enrichi, boutons cliquables, variété)
   let ux = 1;
   if (hasA2UI) ux += 2;
+  else if (hasMedia) ux += 1;
   if (hasRichA2UI) ux += 1;
   if (hasActionButtons) ux += 1;
 
@@ -336,6 +388,7 @@ export function computeArchitectScore(flow: BotFlow): ArchitectScore {
   if (hasDecision) reliability += 1;
   if (
     flow.decision &&
+    isAiDecision &&
     flow.decision.confidenceThreshold >= 0.65 &&
     flow.decision.confidenceThreshold <= 0.9 &&
     flow.decision.uncertainMessage.trim().length > 10
@@ -345,17 +398,17 @@ export function computeArchitectScore(flow: BotFlow): ArchitectScore {
   if (apiProviders.size >= 1) reliability += 1;
   if (apiProviders.size >= 2) reliability += 1;
 
-  // 3. Sobriété (utilise Decision 1 au lieu de tout envoyer au LLM, thinking minimal)
+  // 3. Sobriété (utilise Règles ou Decision 1 au lieu de tout envoyer au LLM, thinking minimal)
   let sobriety = 2;
   if (hasDecision) sobriety += 2; // 0 token de sortie sur le routage !
   if (llmBlocks.length === 0 || llmBlocks.every((b) => b.thinkingLevel === 'minimal')) {
     sobriety += 1;
   }
 
-  // 4. Créativité (plusieurs branches, API variées, ton LLM personnalisé)
+  // 4. Créativité (plusieurs branches, API variées, média, ton LLM personnalisé)
   let creativity = 1;
   if (branchCount >= 2) creativity += 1;
-  if (apiProviders.size >= 2) creativity += 1;
+  if (apiProviders.size >= 2 || hasMedia) creativity += 1;
   if (llmBlocks.some((b) => b.persona.trim().length >= 8)) creativity += 1;
   if (hasRichA2UI && branchCount >= 3) creativity += 1;
 
@@ -365,7 +418,9 @@ export function computeArchitectScore(flow: BotFlow): ArchitectScore {
   creativity = Math.min(5, creativity);
 
   const badges: string[] = [];
-  if (hasDecision) badges.push('Routeur 0-token');
+  if (isAiDecision) badges.push('Décision IA 0-token');
+  else if (hasDecision) badges.push('Règles 0-token');
+  if (hasMedia) badges.push('Média (Image/Vidéo)');
   if (apiProviders.size >= 2) badges.push('Multi-API connecté');
   if (hasRichA2UI) badges.push('Designer A2UI');
   if (llmBlocks.length > 0) badges.push('Voix personnalisée');
