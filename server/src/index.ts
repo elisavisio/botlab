@@ -72,13 +72,54 @@ const clientDistDir = candidateDistDirs.find((dir) =>
 );
 
 if (clientDistDir) {
-  app.use(express.static(clientDistDir));
+  const indexHtmlPath = path.join(clientDistDir, 'index.html');
+  const indexHtmlTemplate = fs.readFileSync(indexHtmlPath, 'utf8');
+
+  const resolveServerRoute = (req: express.Request): string => {
+    const cleanPath = req.path.toLowerCase().replace(/\/index\.html$/, '').replace(/\/+$/, '') || '/';
+    const modeQuery = String(req.query.mode ?? '').toLowerCase();
+    const presenterFlag = String(req.query.presenter ?? '').toLowerCase();
+
+    if (/(^|\/)play\/[^/]+$/.test(cleanPath)) return 'play';
+    if (modeQuery === 'gallery' || /(^|\/)presenter\/gallery$/.test(cleanPath)) {
+      return 'presenter_gallery';
+    }
+    if (modeQuery === 'presenter-studio' || /(^|\/)presenter\/studio$/.test(cleanPath)) {
+      return 'presenter_studio';
+    }
+    if (
+      modeQuery === 'presenter' ||
+      presenterFlag === '1' ||
+      presenterFlag === 'true' ||
+      /(^|\/)presenter$/.test(cleanPath)
+    ) {
+      return 'presenter';
+    }
+    if (modeQuery === 'studio' || /(^|\/)studio$/.test(cleanPath)) {
+      return 'studio';
+    }
+    return '';
+  };
+
+  // Ne laisse pas express.static servir index.html directement afin que / et /presenter passent par le handler SPA
+  app.use(express.static(clientDistDir, { index: false }));
   app.get('/{*splat}', (req, res, next) => {
     if (req.path.startsWith('/api/')) {
       next();
       return;
     }
-    res.sendFile(path.join(clientDistDir, 'index.html'));
+    const serverRoute = resolveServerRoute(req);
+    console.log(
+      `[NAV] ${req.method} ${req.originalUrl} -> route=${serverRoute || 'home'}`,
+    );
+    const html = serverRoute
+      ? indexHtmlTemplate.replace(
+          /<html\b/i,
+          `<html data-botlab-route="${serverRoute}"`,
+        )
+      : indexHtmlTemplate;
+    res.setHeader('Cache-Control', 'no-store');
+    res.type('html').send(html);
   });
 }
 

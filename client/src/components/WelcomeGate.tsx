@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   Bot,
@@ -21,6 +21,8 @@ import {
 interface WelcomeGateProps {
   serverConfig: ServerConfig | null;
   onEnterStudio: (studentName: string) => void;
+  /** Accès discret réservé à l'animateur (Alt+Shift+P ou 5 clics rapides sur le logo) — aucun lien visible côté élèves */
+  onSecretPresenterAccess?: () => void;
 }
 
 /**
@@ -30,11 +32,45 @@ interface WelcomeGateProps {
 export function WelcomeGate({
   serverConfig,
   onEnterStudio,
+  onSecretPresenterAccess,
 }: WelcomeGateProps) {
   const [name, setName] = useState(loadStudentName());
   const [pin, setPin] = useState(loadWorkshopPin());
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const logoClicksRef = useRef<{ count: number; firstAt: number }>({
+    count: 0,
+    firstAt: 0,
+  });
+
+  useEffect(() => {
+    if (!onSecretPresenterAccess) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        onSecretPresenterAccess();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onSecretPresenterAccess]);
+
+  const handleLogoTap = () => {
+    if (!onSecretPresenterAccess) return;
+    const now = Date.now();
+    const state = logoClicksRef.current;
+    if (now - state.firstAt > 2500) {
+      logoClicksRef.current = { count: 1, firstAt: now };
+      return;
+    }
+    const nextCount = state.count + 1;
+    if (nextCount >= 5) {
+      logoClicksRef.current = { count: 0, firstAt: 0 };
+      onSecretPresenterAccess();
+    } else {
+      logoClicksRef.current = { count: nextCount, firstAt: state.firstAt };
+    }
+  };
 
   const pinRequired = serverConfig?.pinRequired ?? false;
   const demoMode = serverConfig?.demoMode ?? true;
@@ -75,7 +111,10 @@ export function WelcomeGate({
       <header className="border-b border-slate-200 bg-white">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
+            <div
+              onClick={handleLogoTap}
+              className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs select-none"
+            >
               <Bot className="w-5 h-5" />
             </div>
             <div className="flex items-center gap-2">

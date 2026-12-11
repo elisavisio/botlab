@@ -33,33 +33,87 @@ function extractPlayBotId(): string | null {
   return null;
 }
 
-function resolveRouteFromLocation(): AppRoute {
+function consumeServerInjectedRoute(): AppRoute | null {
+  const raw = document.documentElement.dataset.botlabRoute;
+  if (!raw) return null;
+  delete document.documentElement.dataset.botlabRoute;
+  if (
+    raw === 'presenter' ||
+    raw === 'presenter_gallery' ||
+    raw === 'presenter_studio' ||
+    raw === 'studio' ||
+    raw === 'play'
+  ) {
+    return raw;
+  }
+  return null;
+}
+
+function resolveRouteFromLocation(useServerHint = false): AppRoute {
   if (extractPlayBotId()) {
     return 'play';
   }
-  const path = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
-  const hash = window.location.hash.replace(/^#/, '').toLowerCase().replace(/\/+$/, '');
-  const modeParam = new URLSearchParams(window.location.search).get('mode')?.toLowerCase();
+  const path =
+    window.location.pathname
+      .toLowerCase()
+      .replace(/\/index\.html$/, '')
+      .replace(/\/+$/, '') || '/';
+  const hash = window.location.hash
+    .replace(/^#/, '')
+    .toLowerCase()
+    .replace(/\/index\.html$/, '')
+    .replace(/\/+$/, '');
+  const params = new URLSearchParams(window.location.search);
+  const modeParam = params.get('mode')?.toLowerCase();
+  const presenterFlag = params.get('presenter')?.toLowerCase();
 
-  // Supporte aussi les hash (#/presenter) et query (?mode=presenter) si un proxy/iframe réécrit le chemin
-  if (modeParam === 'gallery' || /(^|\/)presenter\/gallery$/.test(path) || /(^|\/)presenter\/gallery$/.test(hash)) {
+  // Supporte aussi les hash (#/presenter), query (?mode=presenter, ?presenter=1) et suffixes /index.html
+  if (
+    modeParam === 'gallery' ||
+    /(^|\/)presenter\/gallery$/.test(path) ||
+    /(^|\/)presenter\/gallery$/.test(hash)
+  ) {
     return 'presenter_gallery';
   }
-  if (modeParam === 'presenter-studio' || /(^|\/)presenter\/studio$/.test(path) || /(^|\/)presenter\/studio$/.test(hash)) {
+  if (
+    modeParam === 'presenter-studio' ||
+    /(^|\/)presenter\/studio$/.test(path) ||
+    /(^|\/)presenter\/studio$/.test(hash)
+  ) {
     return 'presenter_studio';
   }
-  if (modeParam === 'presenter' || /(^|\/)presenter$/.test(path) || /(^|\/)presenter$/.test(hash)) {
+  if (
+    modeParam === 'presenter' ||
+    presenterFlag === '1' ||
+    presenterFlag === 'true' ||
+    /(^|\/)presenter$/.test(path) ||
+    /(^|\/)presenter$/.test(hash)
+  ) {
     return 'presenter';
   }
-  if (modeParam === 'studio' || /(^|\/)studio$/.test(path) || /(^|\/)studio$/.test(hash)) {
+  if (
+    modeParam === 'studio' ||
+    /(^|\/)studio$/.test(path) ||
+    /(^|\/)studio$/.test(hash)
+  ) {
     return 'studio';
   }
+
+  if (useServerHint) {
+    const injected = consumeServerInjectedRoute();
+    if (injected) return injected;
+  }
+
   return 'home';
 }
 
 function getBasePrefix(): string {
-  const clean = window.location.pathname.replace(/\/+$/, '');
-  const match = clean.match(/^(.*?)(\/presenter(?:\/gallery|\/studio)?|\/studio|\/play\/[^/]+)$/i);
+  const clean = window.location.pathname
+    .replace(/\/index\.html$/i, '')
+    .replace(/\/+$/, '');
+  const match = clean.match(
+    /^(.*?)(\/presenter(?:\/gallery|\/studio)?|\/studio|\/play\/[^/]+)$/i,
+  );
   if (match) return match[1];
   return '';
 }
@@ -83,7 +137,9 @@ function routeToPath(route: AppRoute): string {
 }
 
 export function App() {
-  const [route, setRoute] = useState<AppRoute>(() => resolveRouteFromLocation());
+  const [route, setRoute] = useState<AppRoute>(() =>
+    resolveRouteFromLocation(true),
+  );
   const [studentName, setStudentName] = useState<string>(() => loadStudentName());
   const [serverConfig, setServerConfig] = useState<ServerConfig | null>(null);
   const [presenterUnlocked, setPresenterUnlocked] = useState(false);
@@ -115,7 +171,7 @@ export function App() {
       })
       .catch(() => {
         setServerConfig({
-          version: '1.4.1',
+          version: '1.4.2',
           pinRequired: false,
           presenterPinRequired: false,
           demoMode: true,
@@ -139,7 +195,7 @@ export function App() {
   useEffect(() => {
     const syncRoute = () => {
       setPlayBotId(extractPlayBotId());
-      setRoute(resolveRouteFromLocation());
+      setRoute(resolveRouteFromLocation(false));
     };
     window.addEventListener('popstate', syncRoute);
     window.addEventListener('hashchange', syncRoute);
@@ -247,6 +303,7 @@ export function App() {
         setStudentName(name);
         navigate('studio');
       }}
+      onSecretPresenterAccess={() => navigate('presenter')}
     />
   );
 }

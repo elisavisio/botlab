@@ -30,7 +30,7 @@ function resolveAppVersion(): string {
       // ignore
     }
   }
-  return '1.4.1';
+  return '1.4.2';
 }
 
 /**
